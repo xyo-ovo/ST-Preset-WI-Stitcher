@@ -515,7 +515,14 @@
     color: #ffffff;
 }
 
-/* 条目名称区域：直接按住就能拖动！ */
+/* 拖拽期间彻底锁死列表与页面滚动，杜绝手机端滑跑取消 */
+.st-stitcher-overlay.is-dragging-lock,
+.st-stitcher-overlay.is-dragging-lock .st-stitcher-modal,
+.st-stitcher-overlay.is-dragging-lock .st-stitcher-list-scroll {
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+}
+
 .st-stitcher-drag-zone {
     flex: 1;
     min-width: 0;
@@ -525,6 +532,7 @@
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
     padding: 2px 4px;
     border-radius: 6px;
 }
@@ -532,10 +540,12 @@
     cursor: grabbing;
 }
 .st-stitcher-grip-icon {
-    font-size: 11px;
+    font-size: 13px;
+    padding: 4px 5px 4px 2px;
     color: var(--ss-text-sub);
-    opacity: 0.65;
+    opacity: 0.72;
     flex-shrink: 0;
+    touch-action: none;
 }
 .st-stitcher-item-name {
     flex: 1;

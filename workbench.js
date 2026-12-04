@@ -91,8 +91,15 @@ export class StitcherWorkbench {
         };
 
         this.boundKeydown = (e) => this.onKeydown(e);
-        this.boundPointerMove = (e) => this.onPointerMove(e);
-        this.boundPointerUp = (e) => this.onPointerUp(e);
+        this.boundMouseMove = (e) => this.onMouseMove(e);
+        this.boundMouseUp = (e) => this.onDragEnd(e);
+        this.boundTouchMove = (e) => this.onTouchMove(e);
+        this.boundTouchEnd = (e) => this.onDragEnd(e);
+        this.boundContextMenu = (e) => {
+            if (this.drag.pending || this.drag.active) {
+                e.preventDefault();
+            }
+        };
     }
 
     createEmptyPaneState(id) {
@@ -382,22 +389,33 @@ export class StitcherWorkbench {
     }
 
     bindListDelegation(paneId, container) {
-        // 1. 直接按住条目名称区域就能拖动缝合！（桌面端拖动即起，手机端按住180ms震动起拖不与滚动打架）
-        container.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 && e.pointerType === 'mouse') return;
+        // 1A. 鼠标端：按住条目名字直接拖
+        container.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
             const dragZone = e.target.closest('.st-stitcher-drag-zone');
-            if (!dragZone) return;
-            // 点到按钮或输入框不触发拖动
-            if (e.target.closest('button, input, textarea, select')) return;
-
-            const itemEl = dragZone.closest('.st-stitcher-item');
-            const uid = itemEl?.dataset?.uid;
+            if (!dragZone || e.target.closest('button, input, textarea, select')) return;
+            const uid = dragZone.closest('.st-stitcher-item')?.dataset?.uid;
             if (!uid) return;
+            e.preventDefault();
+            this.startMouseDragCandidate(paneId, uid, e);
+        });
 
-            if (e.pointerType === 'mouse') {
+        // 1B. 手机触屏端：原生 touchstart + 非被动 touchmove（彻底杜绝浏览器抢滚动触发 cancel！）
+        container.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            const dragZone = e.target.closest('.st-stitcher-drag-zone');
+            if (!dragZone || e.target.closest('button, input, textarea, select')) return;
+            const uid = dragZone.closest('.st-stitcher-item')?.dataset?.uid;
+            if (!uid) return;
+            const isGripImmediate = Boolean(e.target.closest('.st-stitcher-grip-icon'));
+            this.startTouchDragCandidate(paneId, uid, e, isGripImmediate);
+        }, { passive: false });
+
+        // 防止手机长按弹出浏览器右键菜单
+        container.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('.st-stitcher-drag-zone')) {
                 e.preventDefault();
             }
-            this.startDragCandidate(paneId, uid, e);
         });
 
         // 2. 点击事件委托
@@ -1074,25 +1092,25 @@ export class StitcherWorkbench {
         });
     }
 
-    // ====== 极速 60fps 拖拽引擎：直接按住条目名字即可拖到任意两个条目之间！======
-    startDragCandidate(paneId, uid, event) {
+    // ====== 极速 60fps 拖拽引擎：鼠标 & 手机触屏双原生通道，彻底锁死防滑跑 ======
+    resolveDragItems(paneId, uid) {
         const pane = this.panes[paneId];
-        if (!pane.draft) return;
-
-        let dragItems = [];
+        if (!pane.draft) return [];
         if (pane.multiSelectMode && pane.selectedUids.has(uid) && pane.selectedUids.size > 1) {
-            dragItems = pane.draft.items.filter(i => pane.selectedUids.has(i.uid));
-        } else {
-            const single = pane.draft.items.find(i => i.uid === uid);
-            if (single) dragItems = [single];
+            return pane.draft.items.filter(i => pane.selectedUids.has(i.uid));
         }
+        const single = pane.draft.items.find(i => i.uid === uid);
+        return single ? [single] : [];
+    }
+
+    startMouseDragCandidate(paneId, uid, event) {
+        const dragItems = this.resolveDragItems(paneId, uid);
         if (dragItems.length === 0) return;
 
         this.exitPickSlotMode();
         this.drag.pending = true;
         this.drag.active = false;
-        this.drag.pointerType = event.pointerType || 'mouse';
-        this.drag.pointerId = event.pointerId;
+        this.drag.pointerType = 'mouse';
         this.drag.startX = event.clientX;
         this.drag.startY = event.clientY;
         this.drag.lastX = event.clientX;
@@ -1101,12 +1119,42 @@ export class StitcherWorkbench {
         this.drag.items = dragItems;
         this.drag.dropPlan = null;
 
-        window.addEventListener('pointermove', this.boundPointerMove, { passive: false });
-        window.addEventListener('pointerup', this.boundPointerUp);
-        window.addEventListener('pointercancel', this.boundPointerUp);
+        window.addEventListener('mousemove', this.boundMouseMove, { passive: false });
+        window.addEventListener('mouseup', this.boundMouseUp);
+    }
 
-        // 手机端：按住条目名字 180ms 震动起拖，避免和正常滑动列表抢手势！
-        if (this.drag.pointerType !== 'mouse') {
+    startTouchDragCandidate(paneId, uid, event, immediate = false) {
+        const dragItems = this.resolveDragItems(paneId, uid);
+        if (dragItems.length === 0) return;
+
+        const touch = event.touches[0];
+        if (!touch) return;
+
+        this.exitPickSlotMode();
+        this.drag.pending = !immediate;
+        this.drag.active = false;
+        this.drag.pointerType = 'touch';
+        this.drag.pointerId = touch.identifier;
+        this.drag.startX = touch.clientX;
+        this.drag.startY = touch.clientY;
+        this.drag.lastX = touch.clientX;
+        this.drag.lastY = touch.clientY;
+        this.drag.sourcePaneId = paneId;
+        this.drag.items = dragItems;
+        this.drag.dropPlan = null;
+
+        // 必须用 passive: false 监听 touchmove，才能在起拖后 100% 拦住浏览器滚动！
+        window.addEventListener('touchmove', this.boundTouchMove, { passive: false });
+        window.addEventListener('touchend', this.boundTouchEnd);
+        window.addEventListener('touchcancel', this.boundTouchEnd);
+        window.addEventListener('contextmenu', this.boundContextMenu, true);
+
+        if (immediate) {
+            if (event.cancelable) event.preventDefault();
+            navigator.vibrate?.(16);
+            this.activateDragVisuals();
+        } else {
+            // 按住条目名字 160ms 即震动起拖；期间若手指明显滑屏则自动放行原生滚动
             clearTimeout(this.drag.longPressTimer);
             this.drag.longPressTimer = setTimeout(() => {
                 if (this.drag.pending && !this.drag.active) {
@@ -1114,12 +1162,14 @@ export class StitcherWorkbench {
                     navigator.vibrate?.(18);
                     this.activateDragVisuals();
                 }
-            }, 180);
+            }, 160);
         }
     }
 
     activateDragVisuals() {
         this.drag.active = true;
+        // 锁死容器 touch-action，防止浏览器中途抢走滚动
+        this.overlayEl?.classList.add('is-dragging-lock');
 
         const sourcePane = this.panes[this.drag.sourcePaneId];
         const uidSet = new Set(this.drag.items.map(i => i.uid));
@@ -1132,15 +1182,16 @@ export class StitcherWorkbench {
         ghost.innerHTML = this.drag.items.length > 1
             ? `<i class="fa-solid fa-layer-group"></i> 拖动 ${this.drag.items.length} 条条目`
             : `<i class="fa-solid fa-puzzle-piece"></i> ${escapeHtml(truncate(this.drag.items[0].name, 20))}`;
-        ghost.style.transform = `translate3d(${this.drag.lastX + 12}px, ${this.drag.lastY - 20}px, 0)`;
-        document.body.appendChild(ghost);
+        ghost.style.transform = `translate3d(${this.drag.lastX + 12}px, ${this.drag.lastY - 36}px, 0)`;
+        // 挂在 overlayEl 内，确保能继承全部亮/暗主题 CSS 变量！
+        this.overlayEl.appendChild(ghost);
         this.drag.ghostEl = ghost;
 
         this.updateDragFrame();
         this.startAutoScrollLoop();
     }
 
-    onPointerMove(event) {
+    onMouseMove(event) {
         if (!this.drag.pending && !this.drag.active) return;
 
         this.drag.lastX = event.clientX;
@@ -1148,23 +1199,49 @@ export class StitcherWorkbench {
 
         if (this.drag.pending && !this.drag.active) {
             const dist = Math.hypot(event.clientX - this.drag.startX, event.clientY - this.drag.startY);
-            if (this.drag.pointerType === 'mouse') {
-                if (dist >= 5) {
-                    this.drag.pending = false;
-                    this.activateDragVisuals();
-                }
-            } else {
-                // 手机端还没到长按时间就大幅滑动了 -> 说明用户在正常滚屏，立即取消拖拽！
-                if (dist > 10) {
-                    this.cancelPendingDrag();
-                    return;
-                }
+            if (dist >= 5) {
+                this.drag.pending = false;
+                this.activateDragVisuals();
             }
             return;
         }
 
         if (event.cancelable) event.preventDefault();
+        this.scheduleDragFrame();
+    }
 
+    onTouchMove(event) {
+        if (!this.drag.pending && !this.drag.active) return;
+
+        // 找到对应手指
+        let touch = null;
+        for (let i = 0; i < event.touches.length; i++) {
+            if (event.touches[i].identifier === this.drag.pointerId) {
+                touch = event.touches[i];
+                break;
+            }
+        }
+        touch ||= event.touches[0];
+        if (!touch) return;
+
+        this.drag.lastX = touch.clientX;
+        this.drag.lastY = touch.clientY;
+
+        if (this.drag.pending && !this.drag.active) {
+            const dist = Math.hypot(touch.clientX - this.drag.startX, touch.clientY - this.drag.startY);
+            // 还没满 160ms 就明显滑动了：用户在正常滑列表，放行滚动并取消拖拽候选
+            if (dist > 10) {
+                this.cancelPendingDrag();
+            }
+            return;
+        }
+
+        // 已进入拖拽态：彻底阻止页面/列表原生滚动！
+        if (event.cancelable) event.preventDefault();
+        this.scheduleDragFrame();
+    }
+
+    scheduleDragFrame() {
         if (!this.drag.rafId) {
             this.drag.rafId = requestAnimationFrame(() => {
                 this.drag.rafId = null;
@@ -1178,9 +1255,13 @@ export class StitcherWorkbench {
         this.drag.longPressTimer = null;
         this.drag.pending = false;
         this.drag.items = [];
-        window.removeEventListener('pointermove', this.boundPointerMove);
-        window.removeEventListener('pointerup', this.boundPointerUp);
-        window.removeEventListener('pointercancel', this.boundPointerUp);
+        this.overlayEl?.classList.remove('is-dragging-lock');
+        window.removeEventListener('mousemove', this.boundMouseMove);
+        window.removeEventListener('mouseup', this.boundMouseUp);
+        window.removeEventListener('touchmove', this.boundTouchMove);
+        window.removeEventListener('touchend', this.boundTouchEnd);
+        window.removeEventListener('touchcancel', this.boundTouchEnd);
+        window.removeEventListener('contextmenu', this.boundContextMenu, true);
     }
 
     clearGapHighlights() {
@@ -1199,7 +1280,8 @@ export class StitcherWorkbench {
         const y = this.drag.lastY;
 
         if (this.drag.ghostEl) {
-            this.drag.ghostEl.style.transform = `translate3d(${x + 12}px, ${y - 22}px, 0)`;
+            const offsetY = this.drag.pointerType === 'touch' ? -44 : -22;
+            this.drag.ghostEl.style.transform = `translate3d(${x + 12}px, ${y + offsetY}px, 0)`;
         }
 
         const plan = this.computeDropPlan(x, y);
@@ -1509,13 +1591,16 @@ export class StitcherWorkbench {
         this.drag.autoScrollRafId = requestAnimationFrame(tick);
     }
 
-    async onPointerUp() {
+    async onDragEnd() {
         clearTimeout(this.drag.longPressTimer);
         this.drag.longPressTimer = null;
 
-        window.removeEventListener('pointermove', this.boundPointerMove);
-        window.removeEventListener('pointerup', this.boundPointerUp);
-        window.removeEventListener('pointercancel', this.boundPointerUp);
+        window.removeEventListener('mousemove', this.boundMouseMove);
+        window.removeEventListener('mouseup', this.boundMouseUp);
+        window.removeEventListener('touchmove', this.boundTouchMove);
+        window.removeEventListener('touchend', this.boundTouchEnd);
+        window.removeEventListener('touchcancel', this.boundTouchEnd);
+        window.removeEventListener('contextmenu', this.boundContextMenu, true);
 
         if (this.drag.rafId) {
             cancelAnimationFrame(this.drag.rafId);
@@ -1533,6 +1618,7 @@ export class StitcherWorkbench {
 
         this.clearGapHighlights();
         if (this.indicatorEl) this.indicatorEl.style.display = 'none';
+        this.overlayEl?.classList.remove('is-dragging-lock');
 
         this.drag.pending = false;
         this.drag.active = false;
