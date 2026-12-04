@@ -1,0 +1,12 @@
+{
+    "display_name": "预设/世界书缝合怪 (Preset & WI Stitcher)",
+    "loading_order": 50,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "xyo-ovo",
+    "version": "1.0.0",
+    "homePage": "https://github.com/xyo-ovo/ST-Preset-WI-Stitcher",
+    "auto_update": false
+}
