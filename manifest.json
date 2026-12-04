@@ -3,10 +3,10 @@
     "loading_order": 50,
     "requires": [],
     "optional": [],
-    "js": "index.js",
-    "css": "style.css",
+    "js": "index.js?ver=1.1.0",
+    "css": "style.css?ver=1.1.0",
     "author": "xyo-ovo",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "homePage": "https://github.com/xyo-ovo/ST-Preset-WI-Stitcher",
     "auto_update": false
 }

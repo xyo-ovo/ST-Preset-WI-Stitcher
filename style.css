@@ -1,17 +1,53 @@
-/* 预设/世界书缝合工作台样式 */
-:root {
-    --st-stitch-bg: var(--SmartThemeBlurTintColor, rgba(22, 22, 30, 0.96));
-    --st-stitch-card: rgba(255, 255, 255, 0.045);
-    --st-stitch-card-hover: rgba(255, 255, 255, 0.08);
-    --st-stitch-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
-    --st-stitch-accent: var(--SmartThemeQuoteColor, #ff7eb6);
-    --st-stitch-accent-glow: rgba(255, 126, 182, 0.35);
-    --st-stitch-insert: #38ef7d;
-    --st-stitch-insert-bg: rgba(56, 239, 125, 0.16);
-    --st-stitch-danger: #ff5e62;
-    --st-stitch-warn: #f7b733;
-    --st-stitch-text: var(--SmartThemeBodyColor, #f2f2f7);
-    --st-stitch-subtext: rgba(242, 242, 247, 0.65);
+/* 预设/世界书缝合工作台 - 精致双主题高流畅度样式 */
+
+/* 默认精致暗色主题变量 */
+.st-stitcher-overlay {
+    --ss-backdrop: rgba(10, 12, 18, 0.72);
+    --ss-bg: #181a22;
+    --ss-surface: #20232e;
+    --ss-surface-2: #272b38;
+    --ss-card: #252936;
+    --ss-card-hover: #2d3242;
+    --ss-border: #34394c;
+    --ss-border-strong: #464d66;
+    --ss-text: #f3f4f8;
+    --ss-text-sub: #9ea5bc;
+    --ss-accent: #f06292;
+    --ss-accent-soft: rgba(240, 98, 146, 0.16);
+    --ss-accent-text: #ffffff;
+    --ss-insert: #10b981;
+    --ss-insert-soft: rgba(16, 185, 129, 0.16);
+    --ss-danger: #ef4444;
+    --ss-danger-soft: rgba(239, 68, 68, 0.14);
+    --ss-warn: #f59e0b;
+    --ss-warn-soft: rgba(245, 158, 11, 0.16);
+    --ss-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    --ss-input-bg: #14161e;
+}
+
+/* 自动适配酒馆浅色主题 - 清爽奶油白 + 清晰高对比文字 */
+.st-stitcher-overlay.is-light {
+    --ss-backdrop: rgba(20, 24, 36, 0.45);
+    --ss-bg: #f4f6fa;
+    --ss-surface: #ffffff;
+    --ss-surface-2: #eef1f7;
+    --ss-card: #ffffff;
+    --ss-card-hover: #f9fafd;
+    --ss-border: #dce1ec;
+    --ss-border-strong: #c5cde0;
+    --ss-text: #1e2433;
+    --ss-text-sub: #646e87;
+    --ss-accent: #e04f82;
+    --ss-accent-soft: rgba(224, 79, 130, 0.11);
+    --ss-accent-text: #ffffff;
+    --ss-insert: #059669;
+    --ss-insert-soft: rgba(5, 150, 105, 0.12);
+    --ss-danger: #dc2626;
+    --ss-danger-soft: rgba(220, 38, 38, 0.10);
+    --ss-warn: #d97706;
+    --ss-warn-soft: rgba(217, 119, 6, 0.12);
+    --ss-shadow: 0 18px 48px rgba(18, 25, 45, 0.22);
+    --ss-input-bg: #ffffff;
 }
 
 /* 入口快捷按钮 */
@@ -20,147 +56,189 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    padding: 5px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(255, 126, 182, 0.12);
-    color: var(--st-stitch-text);
-    font-size: 0.9em;
-    transition: all 0.18s ease;
+    padding: 5px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(160, 160, 180, 0.35));
+    background: rgba(224, 79, 130, 0.14);
+    color: var(--SmartThemeBodyColor, inherit);
+    font-size: 0.88em;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
     user-select: none;
 }
 .st-stitcher-launch-btn:hover {
-    background: rgba(255, 126, 182, 0.25);
-    border-color: var(--st-stitch-accent);
-    transform: translateY(-1px);
+    background: rgba(224, 79, 130, 0.25);
+    border-color: #e04f82;
 }
 
-/* 全屏模态遮罩 */
+/* 全屏遮罩（去除高耗能 backdrop-filter，保证手机端丝滑不卡顿） */
 .st-stitcher-overlay {
     position: fixed;
     inset: 0;
     z-index: 10050;
-    background: rgba(8, 8, 14, 0.76);
-    backdrop-filter: blur(6px);
+    background: var(--ss-backdrop);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 12px;
+    padding: 10px;
     box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 .st-stitcher-modal {
-    width: min(1440px, 98vw);
-    height: min(92vh, 960px);
-    background: var(--st-stitch-bg);
-    border: 1px solid var(--st-stitch-border);
-    border-radius: 14px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    width: min(1380px, 100%);
+    height: min(94vh, 960px);
+    background: var(--ss-bg);
+    border: 1px solid var(--ss-border);
+    border-radius: 16px;
+    box-shadow: var(--ss-shadow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    color: var(--st-stitch-text);
+    color: var(--ss-text);
+    box-sizing: border-box;
+}
+.st-stitcher-modal *,
+.st-stitcher-modal *::before,
+.st-stitcher-modal *::after {
+    box-sizing: border-box;
 }
 
-/* 顶部栏 */
+/* ====== 顶部导航栏 ====== */
 .st-stitcher-topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 18px;
-    border-bottom: 1px solid var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.25);
-    flex-wrap: wrap;
-    gap: 10px;
+    padding: 10px 14px;
+    background: var(--ss-surface);
+    border-bottom: 1px solid var(--ss-border);
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .st-stitcher-title-wrap {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     font-weight: 700;
-    font-size: 1.1em;
+    font-size: 15px;
+    min-width: 0;
+}
+.st-stitcher-title-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--ss-accent-soft);
+    color: var(--ss-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.st-stitcher-title-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.st-stitcher-dirty-badge {
-    font-size: 0.78em;
+.st-stitcher-dirty-dot {
+    font-size: 11px;
     font-weight: 600;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(247, 183, 51, 0.2);
-    color: var(--st-stitch-warn);
-    border: 1px solid rgba(247, 183, 51, 0.5);
-    animation: stStitchPulse 2s infinite;
-}
-
-@keyframes stStitchPulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.65; }
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--ss-warn-soft);
+    color: var(--ss-warn);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .st-stitcher-top-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
+/* 通用按钮 */
 .st-stitcher-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 7px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--st-stitch-text);
+    gap: 5px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-surface);
+    color: var(--ss-text);
     cursor: pointer;
-    font-size: 0.88em;
-    transition: all 0.15s ease;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
     user-select: none;
     white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 .st-stitcher-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: var(--st-stitch-accent);
+    background: var(--ss-surface-2);
+    border-color: var(--ss-border-strong);
 }
 .st-stitcher-btn:disabled {
-    opacity: 0.42;
+    opacity: 0.4;
     cursor: not-allowed;
 }
+.st-stitcher-btn.compact {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 12px;
+}
+.st-stitcher-btn.icon-only {
+    width: 30px;
+    padding: 0;
+}
+.st-stitcher-btn.is-active {
+    background: var(--ss-accent-soft);
+    border-color: var(--ss-accent);
+    color: var(--ss-accent);
+    font-weight: 600;
+}
 .st-stitcher-btn.primary {
-    background: linear-gradient(135deg, #ff7eb6, #ff5e9c);
-    color: #fff;
-    border-color: transparent;
+    background: var(--ss-accent);
+    border-color: var(--ss-accent);
+    color: var(--ss-accent-text);
     font-weight: 600;
 }
 .st-stitcher-btn.primary:hover:not(:disabled) {
-    filter: brightness(1.1);
-    box-shadow: 0 0 12px var(--st-stitch-accent-glow);
+    filter: brightness(1.06);
 }
 .st-stitcher-btn.success {
-    background: linear-gradient(135deg, #11998e, #38ef7d);
-    color: #0b2218;
-    border-color: transparent;
-    font-weight: 700;
+    background: var(--ss-insert);
+    border-color: var(--ss-insert);
+    color: #ffffff;
+    font-weight: 600;
+}
+.st-stitcher-btn.success:hover:not(:disabled) {
+    filter: brightness(1.06);
 }
 .st-stitcher-btn.danger {
-    background: rgba(255, 94, 98, 0.16);
-    color: #ff8588;
-    border-color: rgba(255, 94, 98, 0.4);
+    background: var(--ss-danger-soft);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: var(--ss-danger);
+    font-weight: 600;
 }
 .st-stitcher-btn.danger:hover:not(:disabled) {
-    background: rgba(255, 94, 98, 0.3);
+    background: var(--ss-danger);
+    color: #ffffff;
+    border-color: var(--ss-danger);
 }
 
-/* 双栏容器 */
+/* ====== 双栏容器 ====== */
 .st-stitcher-workbench {
     flex: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    padding: 12px;
+    gap: 10px;
+    padding: 10px;
     overflow: hidden;
     min-height: 0;
 }
@@ -168,170 +246,159 @@
 .st-stitcher-pane {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--st-stitch-border);
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.18);
+    background: var(--ss-surface);
+    border: 1px solid var(--ss-border);
+    border-radius: 12px;
     overflow: hidden;
     min-height: 0;
     position: relative;
 }
 .st-stitcher-pane.is-dirty {
-    border-color: rgba(247, 183, 51, 0.6);
+    border-color: var(--ss-warn);
 }
 
-/* 面板头部控制器 */
+/* ====== 面板头部（整齐两行，绝不乱掉行） ====== */
 .st-stitcher-pane-header {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--st-stitch-border);
-    background: rgba(255, 255, 255, 0.03);
+    padding: 9px 10px;
+    background: var(--ss-surface);
+    border-bottom: 1px solid var(--ss-border);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
+    flex-shrink: 0;
 }
 
 .st-stitcher-pane-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
 }
 
 .st-stitcher-type-switch {
     display: inline-flex;
-    border: 1px solid var(--st-stitch-border);
-    border-radius: 7px;
-    overflow: hidden;
+    background: var(--ss-surface-2);
+    border: 1px solid var(--ss-border);
+    border-radius: 8px;
+    padding: 2px;
+    flex-shrink: 0;
 }
 .st-stitcher-type-btn {
-    padding: 5px 11px;
-    font-size: 0.85em;
-    cursor: pointer;
-    background: transparent;
-    color: var(--st-stitch-subtext);
+    height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
     border: none;
-    transition: all 0.15s;
+    background: transparent;
+    color: var(--ss-text-sub);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    white-space: nowrap;
 }
 .st-stitcher-type-btn.active {
-    background: var(--st-stitch-accent);
-    color: #fff;
-    font-weight: 600;
+    background: var(--ss-accent);
+    color: var(--ss-accent-text);
 }
 
 .st-stitcher-select {
     flex: 1;
-    min-width: 140px;
-    padding: 6px 10px;
-    border-radius: 7px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.35);
-    color: var(--st-stitch-text);
-    font-size: 0.9em;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-input-bg);
+    color: var(--ss-text);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+}
+.st-stitcher-select:focus {
+    outline: none;
+    border-color: var(--ss-accent);
 }
 
-.st-stitcher-search-input {
+.st-stitcher-search-wrap {
     flex: 1;
-    min-width: 120px;
-    padding: 5px 10px;
-    border-radius: 7px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.28);
-    color: var(--st-stitch-text);
-    font-size: 0.86em;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.st-stitcher-search-wrap i {
+    position: absolute;
+    left: 9px;
+    font-size: 12px;
+    color: var(--ss-text-sub);
+    pointer-events: none;
+}
+.st-stitcher-search-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px 0 28px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-input-bg);
+    color: var(--ss-text);
+    font-size: 12.5px;
+}
+.st-stitcher-search-input::placeholder {
+    color: var(--ss-text-sub);
+}
+.st-stitcher-search-input:focus {
+    outline: none;
+    border-color: var(--ss-accent);
 }
 
-/* 多选工具条 */
+/* ====== 多选工具条（仅点击「多选」后才出现） ====== */
 .st-stitcher-selection-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 6px 12px;
-    background: rgba(255, 126, 182, 0.12);
-    border-bottom: 1px solid rgba(255, 126, 182, 0.3);
-    font-size: 0.84em;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--ss-accent-soft);
+    border-bottom: 1px solid var(--ss-border);
+    font-size: 12px;
+    color: var(--ss-text);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+.st-stitcher-selection-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     flex-wrap: wrap;
 }
 
-/* 列表滚动区 */
+/* ====== 列表滚动区（纯 Block 布局，彻底杜绝 Flex 压扁分组且滚动最流畅！） ====== */
 .st-stitcher-list-scroll {
     flex: 1;
-    overflow-y: auto;
-    padding: 10px 12px 36px;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
     min-height: 0;
-}
-
-/* ====== 明显的两个条目之间的插入槽 (Drop Slot) ====== */
-.st-stitcher-drop-slot {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 10px 44px;
+    background: var(--ss-bg);
     position: relative;
-    height: 10px;
-    margin: 2px 0;
-    border-radius: 6px;
-    transition: all 0.14s cubic-bezier(0.2, 0, 0, 1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
-}
-
-/* 拖拽进行中时，所有可插入缝隙都显现虚线导轨，极其明显！ */
-.st-stitcher-modal.is-dragging .st-stitcher-drop-slot,
-.st-stitcher-modal.is-pick-slot-mode .st-stitcher-drop-slot {
-    height: 22px;
-    margin: 4px 0;
-    border: 1.5px dashed rgba(56, 239, 125, 0.45);
-    background: rgba(56, 239, 125, 0.06);
-    cursor: pointer;
-}
-
-.st-stitcher-drop-slot::before {
-    content: "";
-    width: 100%;
-    height: 2px;
-    background: transparent;
-    border-radius: 2px;
-    transition: all 0.14s ease;
-}
-
-.st-stitcher-modal.is-dragging .st-stitcher-drop-slot::after,
-.st-stitcher-modal.is-pick-slot-mode .st-stitcher-drop-slot::after {
-    content: attr(data-slot-label);
-    font-size: 11px;
-    color: rgba(56, 239, 125, 0.85);
-    pointer-events: none;
-    white-space: nowrap;
-    letter-spacing: 0.5px;
-}
-
-/* 悬停激活的缝隙：超醒目高亮发光展开！ */
-.st-stitcher-drop-slot.is-active,
-.st-stitcher-modal.is-pick-slot-mode .st-stitcher-drop-slot:hover {
-    height: 38px !important;
-    margin: 6px 0 !important;
-    background: var(--st-stitch-insert-bg) !important;
-    border: 2px solid var(--st-stitch-insert) !important;
-    box-shadow: 0 0 16px rgba(56, 239, 125, 0.45), inset 0 0 8px rgba(56, 239, 125, 0.25);
-    transform: scaleY(1.02);
-}
-
-.st-stitcher-drop-slot.is-active::after,
-.st-stitcher-modal.is-pick-slot-mode .st-stitcher-drop-slot:hover::after {
-    content: attr(data-slot-active-label);
-    font-size: 12.5px;
-    font-weight: 700;
-    color: #38ef7d;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
 /* ====== 柏宝箱预设分组折叠夹 ====== */
 .st-stitcher-group {
-    border: 1px solid rgba(255, 126, 182, 0.32);
-    border-radius: 9px;
-    background: rgba(255, 126, 182, 0.04);
-    margin: 2px 0;
+    display: block;
+    background: var(--ss-surface);
+    border: 1px solid var(--ss-border);
+    border-left: 3px solid var(--ss-accent);
+    border-radius: 10px;
+    margin-bottom: 8px;
     overflow: hidden;
+    contain: layout style;
+}
+.st-stitcher-group.is-drop-group-hover {
+    border-color: var(--ss-insert);
+    box-shadow: 0 0 0 2px var(--ss-insert-soft);
 }
 
 .st-stitcher-group-header {
@@ -339,227 +406,391 @@
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
-    background: rgba(255, 126, 182, 0.11);
+    background: var(--ss-surface-2);
     cursor: pointer;
     user-select: none;
+    min-height: 38px;
 }
 .st-stitcher-group-header:hover {
-    background: rgba(255, 126, 182, 0.18);
+    filter: brightness(0.98);
+}
+
+.st-stitcher-group-chevron {
+    width: 14px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--ss-text-sub);
+    flex-shrink: 0;
 }
 
 .st-stitcher-group-title {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 7px;
-    font-weight: 600;
-    font-size: 0.92em;
-    min-width: 0;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ss-text);
 }
-
+.st-stitcher-group-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .st-stitcher-group-count {
-    font-size: 0.8em;
+    font-size: 11px;
+    font-weight: 600;
     padding: 1px 7px;
     border-radius: 99px;
-    background: rgba(0, 0, 0, 0.3);
-    color: var(--st-stitch-subtext);
+    background: var(--ss-surface);
+    border: 1px solid var(--ss-border);
+    color: var(--ss-text-sub);
+    flex-shrink: 0;
 }
 
 .st-stitcher-group-body {
-    padding: 6px 10px 8px 18px;
-    border-top: 1px solid rgba(255, 126, 182, 0.18);
-    display: flex;
-    flex-direction: column;
+    padding: 6px 8px 4px 10px;
+    background: var(--ss-bg);
+    border-top: 1px solid var(--ss-border);
 }
 
-/* ====== 条目卡片 ====== */
+/* ====== 条目卡片（干净清爽，直接按住条目名字就能拖！） ====== */
 .st-stitcher-item {
-    border: 1px solid var(--st-stitch-border);
-    border-radius: 8px;
-    background: var(--st-stitch-card);
-    transition: background 0.12s, border-color 0.12s;
-    display: flex;
-    flex-direction: column;
+    display: block;
+    background: var(--ss-card);
+    border: 1px solid var(--ss-border);
+    border-radius: 9px;
+    margin-bottom: 6px;
+    transition: border-color 0.12s, background 0.12s;
     contain: layout style;
 }
+.st-stitcher-item:last-child {
+    margin-bottom: 4px;
+}
 .st-stitcher-item:hover {
-    background: var(--st-stitch-card-hover);
+    border-color: var(--ss-border-strong);
+    background: var(--ss-card-hover);
 }
 .st-stitcher-item.is-selected {
-    border-color: var(--st-stitch-accent);
-    background: rgba(255, 126, 182, 0.12);
-    box-shadow: 0 0 0 1px rgba(255, 126, 182, 0.3);
+    border-color: var(--ss-accent);
+    background: var(--ss-accent-soft);
 }
-.st-stitcher-item.is-disabled {
-    opacity: 0.58;
+.st-stitcher-item.is-disabled > .st-stitcher-item-row .st-stitcher-item-name {
+    opacity: 0.48;
+    text-decoration: line-through;
 }
 .st-stitcher-item.is-dragging-source {
-    opacity: 0.38;
+    opacity: 0.35;
     border-style: dashed;
+    border-color: var(--ss-accent);
 }
 
 .st-stitcher-item-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
+    gap: 6px;
+    padding: 7px 8px;
     min-height: 38px;
 }
 
-.st-stitcher-drag-handle {
-    cursor: grab;
-    padding: 4px 6px;
-    color: var(--st-stitch-subtext);
-    border-radius: 5px;
+/* 多选复选圆点（仅多选模式显示） */
+.st-stitcher-check-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--ss-border-strong);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    touch-action: none;
+    flex-shrink: 0;
+    cursor: pointer;
+    color: transparent;
+    font-size: 10px;
+    transition: all 0.12s;
+}
+.st-stitcher-item.is-selected .st-stitcher-check-dot {
+    background: var(--ss-accent);
+    border-color: var(--ss-accent);
+    color: #ffffff;
+}
+
+/* 条目名称区域：直接按住就能拖动！ */
+.st-stitcher-drag-zone {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: grab;
     user-select: none;
+    -webkit-user-select: none;
+    padding: 2px 4px;
+    border-radius: 6px;
 }
-.st-stitcher-drag-handle:hover {
-    color: var(--st-stitch-accent);
-    background: rgba(255, 255, 255, 0.08);
-}
-.st-stitcher-drag-handle:active {
+.st-stitcher-drag-zone:active {
     cursor: grabbing;
 }
-
-.st-stitcher-checkbox {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--st-stitch-accent);
-    cursor: pointer;
+.st-stitcher-grip-icon {
+    font-size: 11px;
+    color: var(--ss-text-sub);
+    opacity: 0.65;
     flex-shrink: 0;
 }
-
-.st-stitcher-item-name-input {
+.st-stitcher-item-name {
     flex: 1;
-    min-width: 80px;
-    background: transparent;
-    border: 1px solid transparent;
-    color: var(--st-stitch-text);
-    font-size: 0.92em;
-    font-weight: 500;
-    padding: 3px 7px;
-    border-radius: 5px;
-    transition: all 0.15s;
-}
-.st-stitcher-item-name-input:hover {
-    border-color: rgba(255, 255, 255, 0.18);
-    background: rgba(0, 0, 0, 0.2);
-}
-.st-stitcher-item-name-input:focus {
-    outline: none;
-    border-color: var(--st-stitch-accent);
-    background: rgba(0, 0, 0, 0.4);
+    min-width: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ss-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .st-stitcher-badge {
-    font-size: 0.74em;
+    font-size: 10.5px;
+    font-weight: 600;
     padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.09);
-    color: var(--st-stitch-subtext);
+    border-radius: 6px;
+    background: var(--ss-surface-2);
+    color: var(--ss-text-sub);
     white-space: nowrap;
+    flex-shrink: 0;
 }
 .st-stitcher-badge.marker {
-    background: rgba(100, 181, 246, 0.18);
-    color: #90caf9;
+    background: rgba(59, 130, 246, 0.14);
+    color: #3b82f6;
 }
 .st-stitcher-badge.stitched {
-    background: rgba(56, 239, 125, 0.18);
-    color: #38ef7d;
+    background: var(--ss-insert-soft);
+    color: var(--ss-insert);
 }
 
+/* 右侧操作小按钮 */
 .st-stitcher-item-actions {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+    flex-shrink: 0;
 }
 
 .st-stitcher-icon-btn {
     width: 28px;
     height: 28px;
-    border-radius: 6px;
-    border: 1px solid transparent;
+    border-radius: 7px;
+    border: none;
     background: transparent;
-    color: var(--st-stitch-subtext);
+    color: var(--ss-text-sub);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.14s;
+    font-size: 13px;
+    transition: background 0.12s, color 0.12s;
 }
 .st-stitcher-icon-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--st-stitch-text);
-    border-color: var(--st-stitch-border);
+    background: var(--ss-surface-2);
+    color: var(--ss-text);
 }
-.st-stitcher-icon-btn.active {
-    color: var(--st-stitch-accent);
-    background: rgba(255, 126, 182, 0.15);
+.st-stitcher-icon-btn.is-active {
+    background: var(--ss-accent-soft);
+    color: var(--ss-accent);
+}
+.st-stitcher-icon-btn.is-on {
+    color: var(--ss-insert);
 }
 .st-stitcher-icon-btn.danger:hover {
-    color: var(--st-stitch-danger);
-    background: rgba(255, 94, 98, 0.15);
+    background: var(--ss-danger-soft);
+    color: var(--ss-danger);
 }
 
-/* 展开的提示词编辑区 */
+/* ====== 展开区：查看提示词 / 点击编辑按钮才显示名称与提示词编辑表单 ====== */
 .st-stitcher-item-detail {
-    padding: 10px 12px;
-    border-top: 1px dashed var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.26);
+    padding: 10px 11px;
+    border-top: 1px dashed var(--ss-border);
+    background: var(--ss-surface-2);
+    border-radius: 0 0 9px 9px;
+}
+
+.st-stitcher-preview-box {
+    font-family: var(--monoFontFamily, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ss-text);
+    background: var(--ss-input-bg);
+    border: 1px solid var(--ss-border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.st-stitcher-preview-empty {
+    color: var(--ss-text-sub);
+    font-style: italic;
+}
+
+.st-stitcher-edit-field {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+.st-stitcher-edit-field:last-child {
+    margin-bottom: 0;
+}
+.st-stitcher-edit-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ss-text-sub);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.st-stitcher-text-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-input-bg);
+    color: var(--ss-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+.st-stitcher-text-input:focus {
+    outline: none;
+    border-color: var(--ss-accent);
 }
 
 .st-stitcher-meta-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-    font-size: 0.83em;
-    color: var(--st-stitch-subtext);
+    font-size: 12px;
+    color: var(--ss-text-sub);
+    margin-bottom: 8px;
 }
 .st-stitcher-meta-row label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
 }
 .st-stitcher-meta-row select,
 .st-stitcher-meta-row input[type="text"],
 .st-stitcher-meta-row input[type="number"] {
-    padding: 3px 7px;
-    border-radius: 5px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.35);
-    color: var(--st-stitch-text);
-    font-size: 0.95em;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-input-bg);
+    color: var(--ss-text);
+    font-size: 12px;
 }
 
 .st-stitcher-prompt-textarea {
     width: 100%;
-    min-height: 130px;
-    max-height: 420px;
+    min-height: 128px;
+    max-height: 360px;
     resize: vertical;
-    padding: 9px 11px;
-    border-radius: 7px;
-    border: 1px solid var(--st-stitch-border);
-    background: rgba(0, 0, 0, 0.42);
-    color: var(--st-stitch-text);
-    font-family: var(--monoFontFamily, monospace);
-    font-size: 0.88em;
-    line-height: 1.5;
-    box-sizing: border-box;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-border);
+    background: var(--ss-input-bg);
+    color: var(--ss-text);
+    font-family: var(--monoFontFamily, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 12.5px;
+    line-height: 1.55;
 }
 .st-stitcher-prompt-textarea:focus {
     outline: none;
-    border-color: var(--st-stitch-accent);
+    border-color: var(--ss-accent);
 }
 
-/* 拖拽跟随浮层 (Ghost) - GPU 硬件加速不卡顿 */
+/* ====== 超醒目、零卡顿的全局浮动「两个条目之间」插入指示带 ====== */
+.st-stitcher-insert-indicator {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10095;
+    pointer-events: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    height: 4px;
+    background: var(--ss-insert);
+    border-radius: 99px;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.85);
+    will-change: transform, width;
+}
+.st-stitcher-insert-indicator::before,
+.st-stitcher-insert-indicator::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ss-insert);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
+}
+.st-stitcher-insert-indicator::before { left: -5px; }
+.st-stitcher-insert-indicator::after { right: -5px; }
+
+.st-stitcher-insert-pill {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--ss-insert);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.5);
+    border: 1.5px solid #ffffff;
+}
+
+/* 正在定位的缝隙上下相邻条目做轻微视觉让位提示 */
+.st-stitcher-item.is-gap-above {
+    box-shadow: 0 3px 0 0 var(--ss-insert-soft);
+}
+.st-stitcher-item.is-gap-below {
+    box-shadow: 0 -3px 0 0 var(--ss-insert-soft);
+}
+
+/* 点选插入模式的显式绿色虚线缝隙（仅进入点选插入模式才动态插入，平时0节点！） */
+.st-stitcher-pick-slot {
+    height: 28px;
+    margin: 4px 0;
+    border: 1.5px dashed var(--ss-insert);
+    background: var(--ss-insert-soft);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ss-insert);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s, transform 0.12s;
+}
+.st-stitcher-pick-slot:hover {
+    background: var(--ss-insert);
+    color: #ffffff;
+}
+
+/* 拖拽跟随浮层（GPU 加速） */
 .st-stitcher-drag-ghost {
     position: fixed;
     top: 0;
@@ -567,26 +798,26 @@
     z-index: 10099;
     pointer-events: none;
     will-change: transform;
-    background: rgba(28, 28, 40, 0.96);
-    border: 2px solid var(--st-stitch-accent);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-    color: #fff;
-    padding: 8px 14px;
+    background: var(--ss-accent);
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    padding: 7px 14px;
     border-radius: 999px;
-    font-size: 0.9em;
+    font-size: 13px;
     font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     white-space: nowrap;
 }
 
-/* 退出未保存确认弹窗 */
+/* 未保存退出三选一弹窗 */
 .st-stitcher-confirm-mask {
     position: fixed;
     inset: 0;
     z-index: 10080;
-    background: rgba(0, 0, 0, 0.68);
+    background: rgba(10, 12, 18, 0.58);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -594,28 +825,29 @@
 }
 
 .st-stitcher-confirm-dialog {
-    width: min(460px, 94vw);
-    background: var(--st-stitch-bg);
-    border: 1px solid var(--st-stitch-border);
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7);
+    width: min(440px, 94vw);
+    background: var(--ss-surface);
+    border: 1px solid var(--ss-border);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: var(--ss-shadow);
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
+    color: var(--ss-text);
 }
 .st-stitcher-confirm-title {
-    font-size: 1.08em;
+    font-size: 16px;
     font-weight: 700;
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--st-stitch-warn);
+    color: var(--ss-warn);
 }
 .st-stitcher-confirm-desc {
-    font-size: 0.92em;
-    line-height: 1.5;
-    color: var(--st-stitch-text);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ss-text);
 }
 .st-stitcher-confirm-actions {
     display: flex;
@@ -625,15 +857,37 @@
     margin-top: 4px;
 }
 
-/* 响应式：手机窄屏上下或Tab分栏 */
-@media (max-width: 900px) {
+/* 空提示 */
+.st-stitcher-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--ss-text-sub);
+    font-size: 13px;
+}
+
+/* ====== 手机竖屏自适应（更紧凑漂亮） ====== */
+@media (max-width: 860px) {
+    .st-stitcher-overlay {
+        padding: 4px;
+    }
+    .st-stitcher-modal {
+        width: 100%;
+        height: 97vh;
+        border-radius: 12px;
+    }
+    .st-stitcher-topbar {
+        padding: 8px 10px;
+    }
+    .st-stitcher-title-wrap {
+        font-size: 14px;
+    }
     .st-stitcher-workbench {
         grid-template-columns: 1fr;
         grid-template-rows: 1fr 1fr;
+        gap: 8px;
+        padding: 8px;
     }
-    .st-stitcher-modal {
-        width: 100vw;
-        height: 96vh;
-        border-radius: 10px;
+    .st-stitcher-btn .btn-hide-sm {
+        display: none;
     }
 }
