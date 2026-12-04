@@ -82,22 +82,11 @@ export async function getAvailablePresetNames() {
     };
 }
 
-// 获取所有可用世界书名称列表
+// 获取所有可用世界书名称列表（不再强行默认选中酒馆当前打开的世界书）
 export async function getAvailableWorldNames() {
     const { worldInfo } = await getStModules();
     const list = Array.isArray(worldInfo.world_names) ? [...worldInfo.world_names] : [];
-    const editorSelect = document.getElementById('world_editor_select');
-    let current = '';
-    if (editorSelect instanceof HTMLSelectElement && editorSelect.selectedIndex > 0) {
-        current = editorSelect.options[editorSelect.selectedIndex]?.text || '';
-    }
-    if (!current && Array.isArray(worldInfo.selected_world_info) && worldInfo.selected_world_info.length > 0) {
-        current = worldInfo.selected_world_info[0];
-    }
-    if (!current && list.length > 0) {
-        current = list[0];
-    }
-    return { current, list };
+    return { current: '', list };
 }
 
 // 获取预设中的主 prompt_order 数组引用（优先 character_id: 100001 或 activeCharacter）
@@ -361,21 +350,25 @@ export async function loadWorldInfoDraft(worldName) {
     };
 }
 
-// 将任意来源条目克隆转换为目标面板格式的条目（支持 预设<->预设、预设<->世界书、世界书<->世界书）
-export async function cloneItemForTargetDraft(sourceItem, targetDraft, targetGroupId = null) {
+// 将任意来源条目克隆转换为目标面板格式的条目（支持批量传入 reservedIds 防止多选撞 uid！）
+export async function cloneItemForTargetDraft(sourceItem, targetDraft, targetGroupId = null, reservedIds = null) {
     const { utils } = await getStModules();
     const clone = structuredClone(sourceItem);
 
     if (targetDraft.kind === 'preset') {
         // 生成唯一 identifier
-        const existingIds = new Set(targetDraft.items.map(i => i.uid));
+        const existingIds = new Set(targetDraft.items.map(i => String(i.uid)));
         for (const p of targetDraft.rawContainer?.prompts ?? []) {
             if (p?.identifier) existingIds.add(String(p.identifier));
+        }
+        if (reservedIds instanceof Set) {
+            for (const rid of reservedIds) existingIds.add(String(rid));
         }
         let newId = generateUuid(utils);
         while (existingIds.has(newId)) {
             newId = generateUuid(utils);
         }
+        if (reservedIds instanceof Set) reservedIds.add(newId);
 
         const role = ['system', 'user', 'assistant'].includes(clone.role) ? clone.role : 'system';
         const rawPrompt = clone.rawPrompt
@@ -420,13 +413,19 @@ export async function cloneItemForTargetDraft(sourceItem, targetDraft, targetGro
             },
         };
     } else {
-        // 目标是世界书：生成唯一的数字 uid
+        // 目标是世界书：生成绝对唯一的数字 uid（含批量 reservedIds，彻底杜绝多选保存互相覆盖！）
         const existingUids = new Set(targetDraft.items.map(i => Number(i.uid)).filter(Number.isFinite));
         for (const k of Object.keys(targetDraft.rawContainer?.entries ?? {})) {
             if (Number.isFinite(Number(k))) existingUids.add(Number(k));
         }
+        if (reservedIds instanceof Set) {
+            for (const rid of reservedIds) {
+                if (Number.isFinite(Number(rid))) existingUids.add(Number(rid));
+            }
+        }
         let nextUid = existingUids.size > 0 ? Math.max(...existingUids) + 1 : 0;
         while (existingUids.has(nextUid)) nextUid++;
+        if (reservedIds instanceof Set) reservedIds.add(nextUid);
 
         const keys = typeof clone.keyText === 'string'
             ? clone.keyText.split(',').map(s => s.trim()).filter(Boolean)
@@ -670,9 +669,16 @@ async function saveWorldInfoDraftImmediate(draft) {
     const worldName = draft.targetName;
     const rawData = structuredClone(draft.rawContainer || { entries: {} });
     const newEntries = {};
+    const usedUids = new Set();
 
     draft.items.forEach((item, index) => {
-        const uidNum = Number.isFinite(Number(item.uid)) ? Number(item.uid) : index;
+        let uidNum = Number.isFinite(Number(item.uid)) ? Number(item.uid) : index;
+        // 最终防撞兜底：绝不允许同 uid 互相覆盖！
+        while (usedUids.has(uidNum)) {
+            uidNum += 1;
+        }
+        usedUids.add(uidNum);
+        item.uid = String(uidNum);
         const keys = typeof item.keyText === 'string'
             ? item.keyText.split(',').map(s => s.trim()).filter(Boolean)
             : [];

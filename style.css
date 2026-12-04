@@ -1,65 +1,69 @@
-/* 预设/世界书缝合工作台 - 精致双主题高流畅度样式 */
+/* 预设/世界书缝合工作台 - 高级极简双主题（雾蓝炭灰 & 纸白莫兰迪） */
 
-/* 默认精致暗色主题变量 */
+/* 深色主题：高级石墨炭黑 + 雾霾蓝紫 + 柔和松石绿 */
 .st-stitcher-overlay {
-    --ss-backdrop: rgba(10, 12, 18, 0.72);
-    --ss-bg: #181a22;
-    --ss-surface: #20232e;
-    --ss-surface-2: #272b38;
-    --ss-card: #252936;
-    --ss-card-hover: #2d3242;
-    --ss-border: #34394c;
-    --ss-border-strong: #464d66;
-    --ss-text: #f3f4f8;
-    --ss-text-sub: #9ea5bc;
-    --ss-accent: #f06292;
-    --ss-accent-soft: rgba(240, 98, 146, 0.16);
+    --ss-backdrop: rgba(9, 11, 16, 0.72);
+    --ss-bg: #14161b;
+    --ss-surface: #1b1e25;
+    --ss-surface-2: #222630;
+    --ss-card: #1f232c;
+    --ss-card-hover: #262b36;
+    --ss-border: #2e3442;
+    --ss-border-strong: #41495c;
+    --ss-text: #eceef4;
+    --ss-text-sub: #8f98ad;
+    --ss-accent: #6c83f7;
+    --ss-accent-soft: rgba(108, 131, 247, 0.16);
     --ss-accent-text: #ffffff;
-    --ss-insert: #10b981;
-    --ss-insert-soft: rgba(16, 185, 129, 0.16);
-    --ss-danger: #ef4444;
-    --ss-danger-soft: rgba(239, 68, 68, 0.14);
-    --ss-warn: #f59e0b;
-    --ss-warn-soft: rgba(245, 158, 11, 0.16);
-    --ss-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
-    --ss-input-bg: #14161e;
+    --ss-insert: #22b58b;
+    --ss-insert-soft: rgba(34, 181, 139, 0.16);
+    --ss-danger: #e55353;
+    --ss-danger-soft: rgba(229, 83, 83, 0.14);
+    --ss-warn: #d99b26;
+    --ss-warn-soft: rgba(217, 155, 38, 0.16);
+    --ss-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+    --ss-input-bg: #12141a;
+    --ss-group-bar: #6c83f7;
+    --ss-toggle-on: #22b58b;
 }
 
-/* 自动适配酒馆浅色主题 - 清爽奶油白 + 清晰高对比文字 */
+/* 浅色主题：极简纸白 + 柔和莫兰迪灰 + 高级炭墨/雾霾靛蓝 */
 .st-stitcher-overlay.is-light {
-    --ss-backdrop: rgba(20, 24, 36, 0.45);
-    --ss-bg: #f4f6fa;
+    --ss-backdrop: rgba(18, 22, 32, 0.42);
+    --ss-bg: #f3f4f7;
     --ss-surface: #ffffff;
-    --ss-surface-2: #eef1f7;
+    --ss-surface-2: #f0f2f6;
     --ss-card: #ffffff;
-    --ss-card-hover: #f9fafd;
-    --ss-border: #dce1ec;
-    --ss-border-strong: #c5cde0;
-    --ss-text: #1e2433;
-    --ss-text-sub: #646e87;
-    --ss-accent: #e04f82;
-    --ss-accent-soft: rgba(224, 79, 130, 0.11);
+    --ss-card-hover: #fafbfd;
+    --ss-border: #e2e5ed;
+    --ss-border-strong: #cbd1de;
+    --ss-text: #1c202b;
+    --ss-text-sub: #6c7489;
+    --ss-accent: #4c63d2;
+    --ss-accent-soft: rgba(76, 99, 210, 0.10);
     --ss-accent-text: #ffffff;
-    --ss-insert: #059669;
-    --ss-insert-soft: rgba(5, 150, 105, 0.12);
-    --ss-danger: #dc2626;
-    --ss-danger-soft: rgba(220, 38, 38, 0.10);
-    --ss-warn: #d97706;
-    --ss-warn-soft: rgba(217, 119, 6, 0.12);
-    --ss-shadow: 0 18px 48px rgba(18, 25, 45, 0.22);
+    --ss-insert: #1b9c78;
+    --ss-insert-soft: rgba(27, 156, 120, 0.11);
+    --ss-danger: #d14343;
+    --ss-danger-soft: rgba(209, 67, 67, 0.09);
+    --ss-warn: #c48212;
+    --ss-warn-soft: rgba(196, 130, 18, 0.12);
+    --ss-shadow: 0 18px 48px rgba(15, 20, 35, 0.18);
     --ss-input-bg: #ffffff;
+    --ss-group-bar: #5b6eae;
+    --ss-toggle-on: #1b9c78;
 }
 
-/* 入口快捷按钮 */
+/* 入口快捷按钮（融入极简酒馆风格） */
 .st-stitcher-launch-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    padding: 5px 11px;
+    padding: 5px 12px;
     border-radius: 8px;
-    border: 1px solid var(--SmartThemeBorderColor, rgba(160, 160, 180, 0.35));
-    background: rgba(224, 79, 130, 0.14);
+    border: 1px solid var(--SmartThemeBorderColor, rgba(140, 148, 168, 0.35));
+    background: rgba(76, 99, 210, 0.10);
     color: var(--SmartThemeBodyColor, inherit);
     font-size: 0.88em;
     font-weight: 600;
@@ -67,11 +71,11 @@
     user-select: none;
 }
 .st-stitcher-launch-btn:hover {
-    background: rgba(224, 79, 130, 0.25);
-    border-color: #e04f82;
+    background: rgba(76, 99, 210, 0.18);
+    border-color: #4c63d2;
 }
 
-/* 全屏遮罩（去除高耗能 backdrop-filter，保证手机端丝滑不卡顿） */
+/* 全屏遮罩 */
 .st-stitcher-overlay {
     position: fixed;
     inset: 0;
@@ -104,12 +108,12 @@
     box-sizing: border-box;
 }
 
-/* ====== 顶部导航栏 ====== */
+/* ====== 顶部极简导航栏（无冗余保存按钮，清晰干净） ====== */
 .st-stitcher-topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
+    padding: 9px 14px;
     background: var(--ss-surface);
     border-bottom: 1px solid var(--ss-border);
     gap: 8px;
@@ -121,7 +125,7 @@
     align-items: center;
     gap: 8px;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14.5px;
     min-width: 0;
 }
 .st-stitcher-title-icon {
@@ -139,6 +143,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    letter-spacing: 0.2px;
 }
 
 .st-stitcher-dirty-dot {
@@ -172,24 +177,24 @@
     background: var(--ss-surface);
     color: var(--ss-text);
     cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12.5px;
+    font-weight: 600;
     line-height: 1;
     user-select: none;
     white-space: nowrap;
-    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    transition: background 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
 }
 .st-stitcher-btn:hover:not(:disabled) {
     background: var(--ss-surface-2);
     border-color: var(--ss-border-strong);
 }
 .st-stitcher-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.38;
     cursor: not-allowed;
 }
 .st-stitcher-btn.compact {
     height: 30px;
-    padding: 0 9px;
+    padding: 0 10px;
     font-size: 12px;
 }
 .st-stitcher-btn.icon-only {
@@ -200,31 +205,27 @@
     background: var(--ss-accent-soft);
     border-color: var(--ss-accent);
     color: var(--ss-accent);
-    font-weight: 600;
 }
 .st-stitcher-btn.primary {
     background: var(--ss-accent);
     border-color: var(--ss-accent);
     color: var(--ss-accent-text);
-    font-weight: 600;
 }
 .st-stitcher-btn.primary:hover:not(:disabled) {
-    filter: brightness(1.06);
+    filter: brightness(1.07);
 }
 .st-stitcher-btn.success {
     background: var(--ss-insert);
     border-color: var(--ss-insert);
     color: #ffffff;
-    font-weight: 600;
 }
 .st-stitcher-btn.success:hover:not(:disabled) {
-    filter: brightness(1.06);
+    filter: brightness(1.07);
 }
 .st-stitcher-btn.danger {
     background: var(--ss-danger-soft);
-    border-color: rgba(239, 68, 68, 0.35);
+    border-color: rgba(209, 67, 67, 0.28);
     color: var(--ss-danger);
-    font-weight: 600;
 }
 .st-stitcher-btn.danger:hover:not(:disabled) {
     background: var(--ss-danger);
@@ -252,12 +253,14 @@
     overflow: hidden;
     min-height: 0;
     position: relative;
+    transition: border-color 0.15s;
 }
 .st-stitcher-pane.is-dirty {
-    border-color: var(--ss-warn);
+    border-color: var(--ss-accent);
+    box-shadow: 0 0 0 1px var(--ss-accent-soft);
 }
 
-/* ====== 面板头部（整齐两行，绝不乱掉行） ====== */
+/* ====== 面板头部（清爽两行，专属“保存预设/保存世界书”按钮） ====== */
 .st-stitcher-pane-header {
     padding: 9px 10px;
     background: var(--ss-surface);
@@ -285,7 +288,7 @@
     flex-shrink: 0;
 }
 .st-stitcher-type-btn {
-    height: 26px;
+    height: 25px;
     padding: 0 9px;
     font-size: 12px;
     font-weight: 600;
@@ -298,8 +301,8 @@
     white-space: nowrap;
 }
 .st-stitcher-type-btn.active {
-    background: var(--ss-accent);
-    color: var(--ss-accent-text);
+    background: var(--ss-text);
+    color: var(--ss-surface);
 }
 
 .st-stitcher-select {
@@ -311,7 +314,7 @@
     border: 1px solid var(--ss-border);
     background: var(--ss-input-bg);
     color: var(--ss-text);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     text-overflow: ellipsis;
 }
@@ -330,14 +333,14 @@
 .st-stitcher-search-wrap i {
     position: absolute;
     left: 9px;
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--ss-text-sub);
     pointer-events: none;
 }
 .st-stitcher-search-input {
     width: 100%;
     height: 30px;
-    padding: 0 10px 0 28px;
+    padding: 0 10px 0 27px;
     border-radius: 8px;
     border: 1px solid var(--ss-border);
     background: var(--ss-input-bg);
@@ -352,7 +355,7 @@
     border-color: var(--ss-accent);
 }
 
-/* ====== 多选工具条（仅点击「多选」后才出现） ====== */
+/* ====== 多选工具条 ====== */
 .st-stitcher-selection-bar {
     display: flex;
     align-items: center;
@@ -373,7 +376,7 @@
     flex-wrap: wrap;
 }
 
-/* ====== 列表滚动区（纯 Block 布局，彻底杜绝 Flex 压扁分组且滚动最流畅！） ====== */
+/* ====== 列表滚动区 ====== */
 .st-stitcher-list-scroll {
     flex: 1;
     min-height: 0;
@@ -385,34 +388,66 @@
     position: relative;
 }
 
-/* ====== 柏宝箱预设分组折叠夹 ====== */
+/* 拖拽期间彻底锁死列表与页面滚动，杜绝手机端滑跑取消 */
+.st-stitcher-overlay.is-dragging-lock,
+.st-stitcher-overlay.is-dragging-lock .st-stitcher-modal,
+.st-stitcher-overlay.is-dragging-lock .st-stitcher-list-scroll {
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+}
+
+/* ====== 柏宝箱预设分组折叠夹（支持直接拖整个分组缝合！） ====== */
 .st-stitcher-group {
     display: block;
     background: var(--ss-surface);
     border: 1px solid var(--ss-border);
-    border-left: 3px solid var(--ss-accent);
+    border-left: 3px solid var(--ss-group-bar);
     border-radius: 10px;
     margin-bottom: 8px;
     overflow: hidden;
     contain: layout style;
+    transition: border-color 0.12s, opacity 0.12s;
 }
 .st-stitcher-group.is-drop-group-hover {
     border-color: var(--ss-insert);
     box-shadow: 0 0 0 2px var(--ss-insert-soft);
 }
+.st-stitcher-group.is-dragging-source {
+    opacity: 0.38;
+    border-style: dashed;
+    border-color: var(--ss-accent);
+}
 
 .st-stitcher-group-header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
+    gap: 6px;
+    padding: 7px 9px;
     background: var(--ss-surface-2);
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     min-height: 38px;
 }
-.st-stitcher-group-header:hover {
-    filter: brightness(0.98);
+
+.st-stitcher-group-drag-handle {
+    cursor: grab;
+    padding: 4px 5px;
+    color: var(--ss-text-sub);
+    font-size: 13px;
+    border-radius: 5px;
+    touch-action: none;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+}
+.st-stitcher-group-drag-handle:hover {
+    color: var(--ss-accent);
+    background: var(--ss-accent-soft);
+}
+.st-stitcher-group-drag-handle:active {
+    cursor: grabbing;
 }
 
 .st-stitcher-group-chevron {
@@ -455,7 +490,7 @@
     border-top: 1px solid var(--ss-border);
 }
 
-/* ====== 条目卡片（干净清爽，直接按住条目名字就能拖！） ====== */
+/* ====== 条目卡片 ====== */
 .st-stitcher-item {
     display: block;
     background: var(--ss-card);
@@ -477,7 +512,7 @@
     background: var(--ss-accent-soft);
 }
 .st-stitcher-item.is-disabled > .st-stitcher-item-row .st-stitcher-item-name {
-    opacity: 0.48;
+    opacity: 0.45;
     text-decoration: line-through;
 }
 .st-stitcher-item.is-dragging-source {
@@ -494,12 +529,11 @@
     min-height: 38px;
 }
 
-/* 多选复选圆点（仅多选模式显示） */
 .st-stitcher-check-dot {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    border: 2px solid var(--ss-border-strong);
+    border: 1.8px solid var(--ss-border-strong);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -513,14 +547,6 @@
     background: var(--ss-accent);
     border-color: var(--ss-accent);
     color: #ffffff;
-}
-
-/* 拖拽期间彻底锁死列表与页面滚动，杜绝手机端滑跑取消 */
-.st-stitcher-overlay.is-dragging-lock,
-.st-stitcher-overlay.is-dragging-lock .st-stitcher-modal,
-.st-stitcher-overlay.is-dragging-lock .st-stitcher-list-scroll {
-    touch-action: none !important;
-    overscroll-behavior: none !important;
 }
 
 .st-stitcher-drag-zone {
@@ -543,7 +569,7 @@
     font-size: 13px;
     padding: 4px 5px 4px 2px;
     color: var(--ss-text-sub);
-    opacity: 0.72;
+    opacity: 0.65;
     flex-shrink: 0;
     touch-action: none;
 }
@@ -569,15 +595,14 @@
     flex-shrink: 0;
 }
 .st-stitcher-badge.marker {
-    background: rgba(59, 130, 246, 0.14);
-    color: #3b82f6;
+    background: var(--ss-accent-soft);
+    color: var(--ss-accent);
 }
 .st-stitcher-badge.stitched {
     background: var(--ss-insert-soft);
     color: var(--ss-insert);
 }
 
-/* 右侧操作小按钮 */
 .st-stitcher-item-actions {
     display: inline-flex;
     align-items: center;
@@ -608,14 +633,14 @@
     color: var(--ss-accent);
 }
 .st-stitcher-icon-btn.is-on {
-    color: var(--ss-insert);
+    color: var(--ss-toggle-on);
 }
 .st-stitcher-icon-btn.danger:hover {
     background: var(--ss-danger-soft);
     color: var(--ss-danger);
 }
 
-/* ====== 展开区：查看提示词 / 点击编辑按钮才显示名称与提示词编辑表单 ====== */
+/* ====== 展开区：查看 / 编辑 ====== */
 .st-stitcher-item-detail {
     padding: 10px 11px;
     border-top: 1px dashed var(--ss-border);
@@ -721,7 +746,7 @@
     border-color: var(--ss-accent);
 }
 
-/* ====== 超醒目、零卡顿的全局浮动「两个条目之间」插入指示带 ====== */
+/* ====== 全局高亮插入指示带 ====== */
 .st-stitcher-insert-indicator {
     position: fixed;
     left: 0;
@@ -731,25 +756,24 @@
     display: none;
     align-items: center;
     justify-content: center;
-    height: 4px;
+    height: 3.5px;
     background: var(--ss-insert);
     border-radius: 99px;
-    box-shadow: 0 0 14px rgba(16, 185, 129, 0.85);
+    box-shadow: 0 0 12px rgba(27, 156, 120, 0.7);
     will-change: transform, width;
 }
 .st-stitcher-insert-indicator::before,
 .st-stitcher-insert-indicator::after {
     content: "";
     position: absolute;
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     background: var(--ss-insert);
     border: 2px solid #ffffff;
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
 }
-.st-stitcher-insert-indicator::before { left: -5px; }
-.st-stitcher-insert-indicator::after { right: -5px; }
+.st-stitcher-insert-indicator::before { left: -4px; }
+.st-stitcher-insert-indicator::after { right: -4px; }
 
 .st-stitcher-insert-pill {
     position: absolute;
@@ -758,7 +782,7 @@
     transform: translate(-50%, -50%);
     background: var(--ss-insert);
     color: #ffffff;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     padding: 4px 12px;
     border-radius: 999px;
@@ -766,11 +790,10 @@
     max-width: 92%;
     overflow: hidden;
     text-overflow: ellipsis;
-    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.5);
+    box-shadow: 0 4px 14px rgba(15, 30, 25, 0.35);
     border: 1.5px solid #ffffff;
 }
 
-/* 正在定位的缝隙上下相邻条目做轻微视觉让位提示 */
 .st-stitcher-item.is-gap-above {
     box-shadow: 0 3px 0 0 var(--ss-insert-soft);
 }
@@ -778,7 +801,6 @@
     box-shadow: 0 -3px 0 0 var(--ss-insert-soft);
 }
 
-/* 点选插入模式的显式绿色虚线缝隙（仅进入点选插入模式才动态插入，平时0节点！） */
 .st-stitcher-pick-slot {
     height: 28px;
     margin: 4px 0;
@@ -793,14 +815,14 @@
     color: var(--ss-insert);
     cursor: pointer;
     user-select: none;
-    transition: background 0.12s, transform 0.12s;
+    transition: background 0.12s;
 }
 .st-stitcher-pick-slot:hover {
     background: var(--ss-insert);
     color: #ffffff;
 }
 
-/* 拖拽跟随浮层（GPU 加速） */
+/* 拖拽跟随浮层 */
 .st-stitcher-drag-ghost {
     position: fixed;
     top: 0;
@@ -811,10 +833,10 @@
     background: var(--ss-accent);
     color: #ffffff;
     border: 2px solid #ffffff;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    box-shadow: 0 10px 26px rgba(15, 20, 38, 0.35);
     padding: 7px 14px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -827,7 +849,7 @@
     position: fixed;
     inset: 0;
     z-index: 10080;
-    background: rgba(10, 12, 18, 0.58);
+    background: rgba(10, 12, 18, 0.55);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -847,7 +869,7 @@
     color: var(--ss-text);
 }
 .st-stitcher-confirm-title {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -867,7 +889,6 @@
     margin-top: 4px;
 }
 
-/* 空提示 */
 .st-stitcher-empty {
     padding: 28px 16px;
     text-align: center;
@@ -875,7 +896,6 @@
     font-size: 13px;
 }
 
-/* ====== 手机竖屏自适应（更紧凑漂亮） ====== */
 @media (max-width: 860px) {
     .st-stitcher-overlay {
         padding: 4px;
@@ -896,8 +916,5 @@
         grid-template-rows: 1fr 1fr;
         gap: 8px;
         padding: 8px;
-    }
-    .st-stitcher-btn .btn-hide-sm {
-        display: none;
     }
 }

@@ -94,13 +94,13 @@ function injectSettingsCard() {
     container.appendChild(wrapper);
 
     wrapper.querySelector('#st_stitcher_open_p2p')?.addEventListener('click', () => {
-        void workbench.open({ leftKind: 'preset', rightKind: 'preset' });
+        void workbench.open({ leftKind: 'preset', rightKind: 'preset', forceKinds: true });
     });
     wrapper.querySelector('#st_stitcher_open_p2w')?.addEventListener('click', () => {
-        void workbench.open({ leftKind: 'preset', rightKind: 'worldinfo' });
+        void workbench.open({ leftKind: 'preset', rightKind: 'worldinfo', forceKinds: true });
     });
     wrapper.querySelector('#st_stitcher_open_w2w')?.addEventListener('click', () => {
-        void workbench.open({ leftKind: 'worldinfo', rightKind: 'worldinfo' });
+        void workbench.open({ leftKind: 'worldinfo', rightKind: 'worldinfo', forceKinds: true });
     });
 }
 

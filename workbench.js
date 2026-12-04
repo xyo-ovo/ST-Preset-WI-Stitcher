@@ -1,4 +1,4 @@
-// 预设/世界书缝合工作台 - 流畅零卡顿交互、直接拖动条目名、显式多选与编辑按钮、完美兼容柏宝箱分组
+// 预设/世界书缝合工作台 - 记忆上次页面、整组拖拽缝合、明确分栏保存、批量不撞UID、极简配色
 
 import {
     cloneItemForTargetDraft,
@@ -11,6 +11,8 @@ import {
     saveDraftImmediate,
 } from './dataAdapter.js';
 
+const STORAGE_KEY = 'st_stitcher_workbench_state_v1';
+
 const escapeHtml = (str) => String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -22,28 +24,37 @@ const truncate = (str, len = 12) => {
     return s.length > len ? s.slice(0, len) + '…' : s;
 };
 
-// 自动探测酒馆当前是浅色主题还是深色主题（根据文本颜色亮度判断）
 function detectLightTheme() {
     try {
         const bodyStyle = getComputedStyle(document.body);
-        const bg = bodyStyle.backgroundColor || '';
-        const color = bodyStyle.color || '';
         const parseRgb = (str) => {
-            const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            const m = String(str || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
             if (!m) return null;
             return (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]));
         };
-        const textLum = parseRgb(color);
-        if (textLum !== null) {
-            // 如果正文文字偏深色，说明是浅色主题
-            return textLum < 128;
-        }
-        const bgLum = parseRgb(bg);
-        if (bgLum !== null) {
-            return bgLum > 140;
-        }
+        const textLum = parseRgb(bodyStyle.color);
+        if (textLum !== null) return textLum < 128;
+        const bgLum = parseRgb(bodyStyle.backgroundColor);
+        if (bgLum !== null) return bgLum > 140;
     } catch {}
     return false;
+}
+
+function readSavedUiState() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeSavedUiState(state) {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {}
 }
 
 export class StitcherWorkbench {
@@ -53,6 +64,7 @@ export class StitcherWorkbench {
         this.modalEl = null;
         this.indicatorEl = null;
         this.indicatorPillEl = null;
+        this.themePreference = null; // 'light' | 'dark' | null
 
         this.panes = {
             left: this.createEmptyPaneState('left'),
@@ -62,12 +74,13 @@ export class StitcherWorkbench {
         this.presetList = [];
         this.worldList = [];
         this.defaultPreset = '';
-        this.defaultWorld = '';
 
-        // 零卡顿拖拽引擎状态
+        // 零卡顿拖拽引擎状态（支持单条 / 多选N条 / 整个柏宝箱分组！）
         this.drag = {
             active: false,
             pending: false,
+            dragType: 'items', // 'items' | 'group'
+            dragGroup: null,   // { id, name, enabled, collapsed }
             pointerType: 'mouse',
             pointerId: null,
             longPressTimer: null,
@@ -78,12 +91,11 @@ export class StitcherWorkbench {
             sourcePaneId: null,
             items: [],
             ghostEl: null,
-            dropPlan: null, // { targetPaneId, insertIndex, groupId, lineTop, lineLeft, lineWidth, label, hoveredGroupEl, gapAboveEl, gapBelowEl }
+            dropPlan: null,
             rafId: null,
             autoScrollRafId: null,
         };
 
-        // 辅助点选插入模式（从多选栏触发）
         this.pickSlotMode = {
             active: false,
             sourcePaneId: null,
@@ -96,9 +108,7 @@ export class StitcherWorkbench {
         this.boundTouchMove = (e) => this.onTouchMove(e);
         this.boundTouchEnd = (e) => this.onDragEnd(e);
         this.boundContextMenu = (e) => {
-            if (this.drag.pending || this.drag.active) {
-                e.preventDefault();
-            }
+            if (this.drag.pending || this.drag.active) e.preventDefault();
         };
     }
 
@@ -110,12 +120,29 @@ export class StitcherWorkbench {
             draft: null,
             loading: false,
             searchQuery: '',
-            multiSelectMode: false, // 必须先点「多选」才开启多选模式！
+            multiSelectMode: false,
             selectedUids: new Set(),
-            expandedModeMap: new Map(), // uid -> 'view' | 'edit'
+            expandedModeMap: new Map(),
             collapsedGroups: new Set(),
             dom: {},
         };
+    }
+
+    persistUiState() {
+        const saved = {
+            theme: this.themePreference,
+            left: {
+                kind: this.panes.left.kind,
+                targetName: this.panes.left.targetName,
+                collapsedGroups: Array.from(this.panes.left.collapsedGroups),
+            },
+            right: {
+                kind: this.panes.right.kind,
+                targetName: this.panes.right.targetName,
+                collapsedGroups: Array.from(this.panes.right.collapsedGroups),
+            },
+        };
+        writeSavedUiState(saved);
     }
 
     async open(initialOptions = {}) {
@@ -124,31 +151,61 @@ export class StitcherWorkbench {
 
         await this.refreshResourceLists();
 
+        const saved = readSavedUiState();
+        this.themePreference = saved?.theme || null;
+
         this.panes.left = this.createEmptyPaneState('left');
         this.panes.right = this.createEmptyPaneState('right');
 
-        this.panes.left.kind = initialOptions.leftKind || 'preset';
-        this.panes.right.kind = initialOptions.rightKind || (this.presetList.length > 1 ? 'preset' : 'worldinfo');
+        // 优先保持上次打开的页面样子；仅当显式强制指定(如设置页三个快捷按钮)或首次无缓存时采用默认
+        const useForce = Boolean(initialOptions.forceKinds);
+        const leftKind = useForce
+            ? (initialOptions.leftKind || 'preset')
+            : (saved?.left?.kind || initialOptions.leftKind || 'preset');
+        const rightKind = useForce
+            ? (initialOptions.rightKind || 'worldinfo')
+            : (saved?.right?.kind || initialOptions.rightKind || 'worldinfo');
+
+        this.panes.left.kind = leftKind;
+        this.panes.right.kind = rightKind;
 
         this.buildModalDom();
         document.body.appendChild(this.overlayEl);
         document.addEventListener('keydown', this.boundKeydown, true);
 
-        const leftTarget = this.panes.left.kind === 'preset'
-            ? (this.defaultPreset || this.presetList[0] || '')
-            : (this.defaultWorld || this.worldList[0] || '');
+        const resolveTarget = (side, kind) => {
+            const list = kind === 'preset' ? this.presetList : this.worldList;
+            const prevName = saved?.[side]?.kind === kind ? saved?.[side]?.targetName : '';
+            if (prevName && list.includes(prevName)) {
+                return prevName;
+            }
+            // 世界书不再自动选当前酒馆展开的世界书，首次留空让用户自己选！
+            if (kind === 'worldinfo') {
+                return '';
+            }
+            // 预设栏首次打开默认展示当前激活预设
+            if (side === 'left') {
+                return this.defaultPreset || list[0] || '';
+            }
+            return list.find(n => n !== (this.defaultPreset || list[0])) || this.defaultPreset || list[0] || '';
+        };
 
-        let rightTarget = '';
-        if (this.panes.right.kind === 'preset') {
-            rightTarget = this.presetList.find(n => n !== leftTarget) || this.defaultPreset || this.presetList[0] || '';
-        } else {
-            rightTarget = this.defaultWorld || this.worldList[0] || '';
-        }
+        const leftTarget = resolveTarget('left', leftKind);
+        const rightTarget = resolveTarget('right', rightKind);
 
         await Promise.all([
-            this.loadPaneTarget('left', this.panes.left.kind, leftTarget),
-            this.loadPaneTarget('right', this.panes.right.kind, rightTarget),
+            this.loadPaneTarget('left', leftKind, leftTarget, {
+                savedCollapsed: saved?.left?.kind === leftKind && saved?.left?.targetName === leftTarget
+                    ? saved?.left?.collapsedGroups
+                    : null,
+            }),
+            this.loadPaneTarget('right', rightKind, rightTarget, {
+                savedCollapsed: saved?.right?.kind === rightKind && saved?.right?.targetName === rightTarget
+                    ? saved?.right?.collapsedGroups
+                    : null,
+            }),
         ]);
+        this.persistUiState();
     }
 
     async refreshResourceLists() {
@@ -159,7 +216,6 @@ export class StitcherWorkbench {
         this.presetList = presets.list;
         this.defaultPreset = presets.current;
         this.worldList = worlds.list;
-        this.defaultWorld = worlds.current;
     }
 
     hasAnyDirty() {
@@ -167,7 +223,7 @@ export class StitcherWorkbench {
     }
 
     buildModalDom() {
-        const isLight = detectLightTheme();
+        const isLight = this.themePreference ? this.themePreference === 'light' : detectLightTheme();
         const overlay = document.createElement('div');
         overlay.className = `st-stitcher-overlay${isLight ? ' is-light' : ''}`;
         overlay.addEventListener('mousedown', (e) => {
@@ -181,7 +237,7 @@ export class StitcherWorkbench {
                 <div class="st-stitcher-title-wrap">
                     <span class="st-stitcher-title-icon"><i class="fa-solid fa-scissors"></i></span>
                     <span class="st-stitcher-title-text">预设 / 世界书缝合</span>
-                    <span class="st-stitcher-dirty-dot" data-role="dirty-badge" style="display:none;">未保存</span>
+                    <span class="st-stitcher-dirty-dot" data-role="dirty-badge" style="display:none;">有未保存修改</span>
                 </div>
                 <div class="st-stitcher-top-actions">
                     <button type="button" class="st-stitcher-btn compact" data-action="cancel-pick" style="display:none; border-color:var(--ss-insert); color:var(--ss-insert);">
@@ -192,9 +248,6 @@ export class StitcherWorkbench {
                     </button>
                     <button type="button" class="st-stitcher-btn compact icon-only" data-action="refresh-lists" title="刷新列表">
                         <i class="fa-solid fa-rotate"></i>
-                    </button>
-                    <button type="button" class="st-stitcher-btn compact success" data-action="save-all" disabled>
-                        <i class="fa-solid fa-floppy-disk"></i><span>保存</span><span class="btn-hide-sm">变更</span>
                     </button>
                     <button type="button" class="st-stitcher-btn compact danger" data-action="close">
                         <i class="fa-solid fa-right-from-bracket"></i><span>退出</span>
@@ -207,7 +260,6 @@ export class StitcherWorkbench {
             </div>
         `;
 
-        // 全局唯一的高亮发光插入带（零多余DOM，60fps超顺滑）
         const indicator = document.createElement('div');
         indicator.className = 'st-stitcher-insert-indicator';
         indicator.innerHTML = `<div class="st-stitcher-insert-pill"></div>`;
@@ -220,12 +272,13 @@ export class StitcherWorkbench {
         this.indicatorPillEl = indicator.querySelector('.st-stitcher-insert-pill');
 
         modal.querySelector('[data-action="close"]').addEventListener('click', () => this.requestClose());
-        modal.querySelector('[data-action="save-all"]').addEventListener('click', () => this.saveAllDirty());
         modal.querySelector('[data-action="cancel-pick"]').addEventListener('click', () => this.exitPickSlotMode());
         modal.querySelector('[data-action="toggle-theme"]').addEventListener('click', (e) => {
             const nowLight = overlay.classList.toggle('is-light');
+            this.themePreference = nowLight ? 'light' : 'dark';
             const icon = e.currentTarget.querySelector('i');
             if (icon) icon.className = `fa-solid ${nowLight ? 'fa-moon' : 'fa-sun'}`;
+            this.persistUiState();
         });
         modal.querySelector('[data-action="refresh-lists"]').addEventListener('click', async () => {
             await this.refreshResourceLists();
@@ -247,8 +300,8 @@ export class StitcherWorkbench {
                         <button type="button" class="st-stitcher-type-btn" data-kind="worldinfo">世界书</button>
                     </div>
                     <select class="st-stitcher-select" data-role="target-select"></select>
-                    <button type="button" class="st-stitcher-btn compact primary" data-action="save-pane" disabled title="保存当前栏">
-                        <i class="fa-solid fa-check"></i><span>保存</span>
+                    <button type="button" class="st-stitcher-btn compact primary" data-action="save-pane" disabled>
+                        <i class="fa-solid fa-floppy-disk"></i><span data-role="save-pane-label">保存</span>
                     </button>
                 </div>
                 <div class="st-stitcher-pane-row">
@@ -268,7 +321,7 @@ export class StitcherWorkbench {
                 </div>
             </div>
             <div class="st-stitcher-selection-bar" data-role="selection-bar" style="display:none;">
-                <span data-role="selection-count">已选 0 条（长按/拖动已选条目可整批拖走）</span>
+                <span data-role="selection-count">已选 0 条</span>
                 <div class="st-stitcher-selection-actions">
                     <button type="button" class="st-stitcher-btn compact" data-action="select-all">全选</button>
                     <button type="button" class="st-stitcher-btn compact" data-action="pick-slot-stitch" style="border-color:var(--ss-insert);color:var(--ss-insert);">
@@ -291,6 +344,7 @@ export class StitcherWorkbench {
             newGroupBtn: paneEl.querySelector('[data-action="new-group"]'),
             expandGroupsBtn: paneEl.querySelector('[data-action="expand-groups"]'),
             savePaneBtn: paneEl.querySelector('[data-action="save-pane"]'),
+            savePaneLabel: paneEl.querySelector('[data-role="save-pane-label"]'),
             selectionBar: paneEl.querySelector('[data-role="selection-bar"]'),
             selectionCount: paneEl.querySelector('[data-role="selection-count"]'),
             listScroll: paneEl.querySelector('[data-role="list-scroll"]'),
@@ -301,9 +355,10 @@ export class StitcherWorkbench {
                 const nextKind = btn.dataset.kind;
                 if (pane.kind === nextKind) return;
                 if (!(await this.confirmBeforeSwitchingPane(paneId))) return;
-                const list = nextKind === 'preset' ? this.presetList : this.worldList;
-                const first = nextKind === 'preset' ? (this.defaultPreset || list[0] || '') : (this.defaultWorld || list[0] || '');
+                // 切到世界书默认不自动选；切到预设默认当前激活预设
+                const first = nextKind === 'preset' ? (this.defaultPreset || this.presetList[0] || '') : '';
                 await this.loadPaneTarget(paneId, nextKind, first);
+                this.persistUiState();
             });
         });
 
@@ -315,6 +370,7 @@ export class StitcherWorkbench {
                 return;
             }
             await this.loadPaneTarget(paneId, pane.kind, nextName);
+            this.persistUiState();
         });
 
         let searchTimer = null;
@@ -344,23 +400,18 @@ export class StitcherWorkbench {
         pane.dom.expandGroupsBtn.addEventListener('click', () => {
             if (!pane.draft || pane.kind !== 'preset' || pane.draft.groups.length === 0) return;
             const anyCollapsed = pane.draft.groups.some(g => pane.collapsedGroups.has(g.id));
-            if (anyCollapsed) {
-                pane.collapsedGroups.clear();
-            } else {
-                pane.draft.groups.forEach(g => pane.collapsedGroups.add(g.id));
-            }
+            if (anyCollapsed) pane.collapsedGroups.clear();
+            else pane.draft.groups.forEach(g => pane.collapsedGroups.add(g.id));
             this.renderPaneList(paneId);
+            this.persistUiState();
         });
 
         paneEl.querySelector('[data-action="select-all"]').addEventListener('click', () => {
             if (!pane.draft) return;
             const visible = this.getFilteredItems(pane);
             const allSelected = visible.length > 0 && visible.every(i => pane.selectedUids.has(i.uid));
-            if (allSelected) {
-                visible.forEach(i => pane.selectedUids.delete(i.uid));
-            } else {
-                visible.forEach(i => pane.selectedUids.add(i.uid));
-            }
+            if (allSelected) visible.forEach(i => pane.selectedUids.delete(i.uid));
+            else visible.forEach(i => pane.selectedUids.add(i.uid));
             this.syncSelectionVisuals(paneId);
         });
 
@@ -389,38 +440,60 @@ export class StitcherWorkbench {
     }
 
     bindListDelegation(paneId, container) {
-        // 1A. 鼠标端：按住条目名字直接拖
+        // 1A. 鼠标端：按住条目名字 OR 按住柏宝箱分组手柄/标题都能直接拖！
         container.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
+            if (e.target.closest('button, input, textarea, select')) return;
+
+            const groupHeader = e.target.closest('.st-stitcher-group-header');
+            if (groupHeader) {
+                const groupId = groupHeader.dataset.groupId;
+                if (groupId) {
+                    e.preventDefault();
+                    this.startMouseGroupDragCandidate(paneId, groupId, e);
+                }
+                return;
+            }
+
             const dragZone = e.target.closest('.st-stitcher-drag-zone');
-            if (!dragZone || e.target.closest('button, input, textarea, select')) return;
+            if (!dragZone) return;
             const uid = dragZone.closest('.st-stitcher-item')?.dataset?.uid;
             if (!uid) return;
             e.preventDefault();
             this.startMouseDragCandidate(paneId, uid, e);
         });
 
-        // 1B. 手机触屏端：原生 touchstart + 非被动 touchmove（彻底杜绝浏览器抢滚动触发 cancel！）
+        // 1B. 手机触屏端：支持拖动单条/多选条目，也支持直接拖动整个柏宝箱分组！
         container.addEventListener('touchstart', (e) => {
             if (e.touches.length !== 1) return;
+            if (e.target.closest('button, input, textarea, select')) return;
+
+            const groupHeader = e.target.closest('.st-stitcher-group-header');
+            if (groupHeader) {
+                const groupId = groupHeader.dataset.groupId;
+                if (groupId) {
+                    const isGrip = Boolean(e.target.closest('.st-stitcher-group-drag-handle'));
+                    this.startTouchGroupDragCandidate(paneId, groupId, e, isGrip);
+                }
+                return;
+            }
+
             const dragZone = e.target.closest('.st-stitcher-drag-zone');
-            if (!dragZone || e.target.closest('button, input, textarea, select')) return;
+            if (!dragZone) return;
             const uid = dragZone.closest('.st-stitcher-item')?.dataset?.uid;
             if (!uid) return;
             const isGripImmediate = Boolean(e.target.closest('.st-stitcher-grip-icon'));
             this.startTouchDragCandidate(paneId, uid, e, isGripImmediate);
         }, { passive: false });
 
-        // 防止手机长按弹出浏览器右键菜单
         container.addEventListener('contextmenu', (e) => {
-            if (e.target.closest('.st-stitcher-drag-zone')) {
+            if (e.target.closest('.st-stitcher-drag-zone, .st-stitcher-group-header')) {
                 e.preventDefault();
             }
         });
 
         // 2. 点击事件委托
         container.addEventListener('click', async (e) => {
-            // 点选插入模式点击绿条缝隙
             const pickSlot = e.target.closest('.st-stitcher-pick-slot');
             if (pickSlot && this.pickSlotMode.active) {
                 e.stopPropagation();
@@ -435,9 +508,10 @@ export class StitcherWorkbench {
                 return;
             }
 
-            // 分组头部点击
             const groupHeader = e.target.closest('.st-stitcher-group-header');
             if (groupHeader) {
+                // 点到分组拖拽手柄不触发折叠
+                if (e.target.closest('.st-stitcher-group-drag-handle')) return;
                 const groupId = groupHeader.dataset.groupId;
                 const actionBtn = e.target.closest('[data-group-action]');
                 if (actionBtn) {
@@ -449,18 +523,16 @@ export class StitcherWorkbench {
                 if (pane.collapsedGroups.has(groupId)) pane.collapsedGroups.delete(groupId);
                 else pane.collapsedGroups.add(groupId);
                 this.renderPaneList(paneId);
+                this.persistUiState();
                 return;
             }
 
-            // 多选模式下点勾选圆点或条目行快捷切换选中
             const checkDot = e.target.closest('.st-stitcher-check-dot');
             if (checkDot) {
-                const uid = checkDot.dataset.uid;
-                this.toggleSelectUid(paneId, uid);
+                this.toggleSelectUid(paneId, checkDot.dataset.uid);
                 return;
             }
 
-            // 条目右侧动作按钮
             const btn = e.target.closest('[data-item-action]');
             if (btn) {
                 const itemEl = btn.closest('.st-stitcher-item');
@@ -480,7 +552,6 @@ export class StitcherWorkbench {
                 return;
             }
 
-            // 多选模式下轻点条目名字直接勾选/取消勾选（拖动不会触发 click）
             const dragZone = e.target.closest('.st-stitcher-drag-zone');
             if (dragZone && this.panes[paneId].multiSelectMode && !this.drag.active) {
                 const uid = dragZone.closest('.st-stitcher-item')?.dataset?.uid;
@@ -488,7 +559,7 @@ export class StitcherWorkbench {
             }
         });
 
-        // 3. 仅在点击「编辑」展开表单后，原地修改名称/提示词/元数据（绝不重建列表）
+        // 3. 原地编辑输入委托
         container.addEventListener('input', (e) => {
             const target = e.target;
             const itemEl = target.closest('.st-stitcher-item');
@@ -550,10 +621,10 @@ export class StitcherWorkbench {
         this.syncSelectionVisuals(paneId);
     }
 
-    async loadPaneTarget(paneId, kind, targetName) {
+    async loadPaneTarget(paneId, kind, targetName, { savedCollapsed = null } = {}) {
         const pane = this.panes[paneId];
         pane.kind = kind;
-        pane.targetName = targetName;
+        pane.targetName = targetName || '';
         pane.multiSelectMode = false;
         pane.selectedUids.clear();
         pane.expandedModeMap.clear();
@@ -566,7 +637,7 @@ export class StitcherWorkbench {
 
         if (!targetName) {
             pane.draft = null;
-            pane.dom.listScroll.innerHTML = `<div class="st-stitcher-empty">暂无可用的${kind === 'preset' ? '预设' : '世界书'}</div>`;
+            pane.dom.listScroll.innerHTML = `<div class="st-stitcher-empty">请在上方选择一个${kind === 'preset' ? '预设' : '世界书'}</div>`;
             this.syncDirtyBadges();
             return;
         }
@@ -580,9 +651,16 @@ export class StitcherWorkbench {
                 : await loadWorldInfoDraft(targetName);
 
             if (pane.kind === 'preset' && Array.isArray(pane.draft.groups)) {
-                pane.draft.groups.forEach(g => {
-                    if (g.collapsed) pane.collapsedGroups.add(g.id);
-                });
+                if (Array.isArray(savedCollapsed)) {
+                    const validIds = new Set(pane.draft.groups.map(g => g.id));
+                    savedCollapsed.forEach(gid => {
+                        if (validIds.has(gid)) pane.collapsedGroups.add(gid);
+                    });
+                } else {
+                    pane.draft.groups.forEach(g => {
+                        if (g.collapsed) pane.collapsedGroups.add(g.id);
+                    });
+                }
             }
         } catch (err) {
             console.error('[Stitcher] Load failed:', err);
@@ -602,29 +680,33 @@ export class StitcherWorkbench {
             btn.classList.toggle('active', btn.dataset.kind === pane.kind);
         });
 
+        // 明确区分「保存预设」与「保存世界书」
+        if (pane.dom.savePaneLabel) {
+            pane.dom.savePaneLabel.textContent = pane.kind === 'preset' ? '保存预设' : '保存世界书';
+        }
+
         const list = pane.kind === 'preset' ? this.presetList : this.worldList;
         const select = pane.dom.select;
         select.innerHTML = '';
-        if (list.length === 0) {
+
+        // 始终提供占位空项（尤其世界书不强行默认选中）
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = pane.kind === 'preset' ? '— 请选择预设 —' : '— 请选择世界书 —';
+        select.appendChild(emptyOpt);
+
+        list.forEach(name => {
             const opt = document.createElement('option');
-            opt.value = '';
-            opt.textContent = pane.kind === 'preset' ? '(无预设)' : '(无世界书)';
+            opt.value = name;
+            const isCurPreset = pane.kind === 'preset' && name === this.defaultPreset;
+            opt.textContent = isCurPreset ? `★ ${name}` : name;
             select.appendChild(opt);
-        } else {
-            list.forEach(name => {
-                const opt = document.createElement('option');
-                opt.value = name;
-                const isCurPreset = pane.kind === 'preset' && name === this.defaultPreset;
-                opt.textContent = isCurPreset ? `★ ${name}` : name;
-                select.appendChild(opt);
-            });
-            if (pane.targetName && list.includes(pane.targetName)) {
-                select.value = pane.targetName;
-            }
-        }
+        });
+
+        select.value = (pane.targetName && list.includes(pane.targetName)) ? pane.targetName : '';
 
         const hasGroups = pane.kind === 'preset' && (pane.draft?.groups?.length || 0) > 0;
-        pane.dom.newGroupBtn.style.display = pane.kind === 'preset' ? 'inline-flex' : 'none';
+        pane.dom.newGroupBtn.style.display = pane.kind === 'preset' && pane.draft ? 'inline-flex' : 'none';
         pane.dom.expandGroupsBtn.style.display = hasGroups ? 'inline-flex' : 'none';
     }
 
@@ -639,7 +721,6 @@ export class StitcherWorkbench {
         );
     }
 
-    // 极速列表渲染（平时 0 多余插入槽 DOM，大预设也丝滑如飞！）
     renderPaneList(paneId) {
         const pane = this.panes[paneId];
         const container = pane.dom.listScroll;
@@ -685,7 +766,6 @@ export class StitcherWorkbench {
                 }
             });
 
-            // 保留空分组，方便直接往新建分组里拖条目
             for (const g of pane.draft.groups) {
                 if (!seenGroups.has(g.id)) {
                     blocks.push({
@@ -740,7 +820,7 @@ export class StitcherWorkbench {
                 if (showPickSlots) {
                     htmlParts.push(this.renderPickSlotHtml(paneId, items.length, '', '＋ 点击插入到此处'));
                 }
-                htmlParts.push(`<div class="st-stitcher-empty">${query ? '没有匹配的条目' : '列表为空，可直接把条目拖进来'}</div>`);
+                htmlParts.push(`<div class="st-stitcher-empty">${query ? '没有匹配的条目' : '列表为空，可直接把条目或分组拖进来'}</div>`);
             } else {
                 if (showPickSlots) {
                     htmlParts.push(this.renderPickSlotHtml(paneId, visibleList[0].globalIndex, '', '＋ 插入到最顶部'));
@@ -809,10 +889,13 @@ export class StitcherWorkbench {
                 data-start-index="${startIdx}"
                 data-end-index="${endIdx}"
                 data-collapsed="${isCollapsed ? '1' : '0'}">
-                <div class="st-stitcher-group-header" data-group-id="${escapeHtml(g.id)}">
+                <div class="st-stitcher-group-header" data-group-id="${escapeHtml(g.id)}" title="按住左侧手柄或长按分组名可拖动整个分组缝合">
+                    <span class="st-stitcher-group-drag-handle" title="按住拖动整个分组">
+                        <i class="fa-solid fa-grip-vertical"></i>
+                    </span>
                     <i class="fa-solid ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'} st-stitcher-group-chevron"></i>
                     <div class="st-stitcher-group-title">
-                        <i class="fa-solid fa-folder" style="color:var(--ss-accent);flex-shrink:0;"></i>
+                        <i class="fa-solid fa-folder" style="color:var(--ss-group-bar);flex-shrink:0;"></i>
                         <span class="st-stitcher-group-name">${escapeHtml(g.name)}</span>
                         <span class="st-stitcher-group-count">${entries.length}</span>
                         ${g.enabled === false ? '<span class="st-stitcher-badge" style="color:var(--ss-danger);">已关</span>' : ''}
@@ -836,7 +919,7 @@ export class StitcherWorkbench {
 
     renderItemHtml(pane, item, globalIndex, groupId) {
         const isSelected = pane.selectedUids.has(item.uid);
-        const detailMode = pane.expandedModeMap.get(item.uid) || null; // 'view' | 'edit' | null
+        const detailMode = pane.expandedModeMap.get(item.uid) || null;
         const disabledCls = item.enabled === false ? 'is-disabled' : '';
         const selectedCls = isSelected ? 'is-selected' : '';
 
@@ -896,7 +979,6 @@ export class StitcherWorkbench {
             `;
         }
 
-        // mode === 'edit'：点编辑键才显示名称输入框与完整提示词编辑区
         let metaHtml = '';
         if (pane.kind === 'preset') {
             const groupOptions = [
@@ -964,7 +1046,6 @@ export class StitcherWorkbench {
         `;
     }
 
-    // 局部切换展开预览 / 编辑状态（零整列重绘）
     toggleItemDetailMode(paneId, uid, itemEl, targetMode) {
         const pane = this.panes[paneId];
         const item = pane.draft?.items.find(i => i.uid === uid);
@@ -978,8 +1059,7 @@ export class StitcherWorkbench {
             pane.expandedModeMap.set(uid, nextMode);
             itemEl.insertAdjacentHTML('beforeend', this.renderItemDetailHtml(pane, item, nextMode));
             if (nextMode === 'edit') {
-                const nameInput = itemEl.querySelector('.st-stitcher-text-input');
-                nameInput?.focus?.();
+                itemEl.querySelector('.st-stitcher-text-input')?.focus?.();
             }
         } else {
             pane.expandedModeMap.delete(uid);
@@ -992,9 +1072,7 @@ export class StitcherWorkbench {
             const icon = expandBtn.querySelector('i');
             if (icon) icon.className = `fa-solid ${nextMode ? 'fa-chevron-up' : 'fa-chevron-down'}`;
         }
-        if (editBtn) {
-            editBtn.classList.toggle('is-active', nextMode === 'edit');
-        }
+        if (editBtn) editBtn.classList.toggle('is-active', nextMode === 'edit');
     }
 
     toggleItemEnabled(paneId, uid, itemEl, btn) {
@@ -1082,17 +1160,16 @@ export class StitcherWorkbench {
         const count = pane.selectedUids.size;
         pane.dom.selectionBar.style.display = pane.multiSelectMode ? 'flex' : 'none';
         pane.dom.selectionCount.textContent = count > 0
-            ? `已选 ${count} 条（按住已选条目名字可整批拖走）`
-            : `多选模式：点击条目勾选，再按住拖走`;
+            ? `已选 ${count} 条（拖动已选条目可整批缝合）`
+            : `多选模式：点击勾选条目，再拖动缝合`;
 
         if (!pane.multiSelectMode) return;
-
         pane.dom.listScroll.querySelectorAll('.st-stitcher-item').forEach(el => {
             el.classList.toggle('is-selected', pane.selectedUids.has(el.dataset.uid));
         });
     }
 
-    // ====== 极速 60fps 拖拽引擎：鼠标 & 手机触屏双原生通道，彻底锁死防滑跑 ======
+    // ====== 极速 60fps 拖拽引擎：支持单条 / 多选N条 / 整个柏宝箱分组！======
     resolveDragItems(paneId, uid) {
         const pane = this.panes[paneId];
         if (!pane.draft) return [];
@@ -1103,87 +1180,145 @@ export class StitcherWorkbench {
         return single ? [single] : [];
     }
 
-    startMouseDragCandidate(paneId, uid, event) {
-        const dragItems = this.resolveDragItems(paneId, uid);
-        if (dragItems.length === 0) return;
-
-        this.exitPickSlotMode();
-        this.drag.pending = true;
-        this.drag.active = false;
-        this.drag.pointerType = 'mouse';
-        this.drag.startX = event.clientX;
-        this.drag.startY = event.clientY;
-        this.drag.lastX = event.clientX;
-        this.drag.lastY = event.clientY;
-        this.drag.sourcePaneId = paneId;
-        this.drag.items = dragItems;
-        this.drag.dropPlan = null;
-
-        window.addEventListener('mousemove', this.boundMouseMove, { passive: false });
-        window.addEventListener('mouseup', this.boundMouseUp);
+    resolveDragGroup(paneId, groupId) {
+        const pane = this.panes[paneId];
+        if (!pane.draft || pane.kind !== 'preset') return null;
+        const group = pane.draft.groups.find(g => g.id === groupId);
+        if (!group) return null;
+        const items = pane.draft.items.filter(i => i.groupId === groupId);
+        return { group, items };
     }
 
-    startTouchDragCandidate(paneId, uid, event, immediate = false) {
-        const dragItems = this.resolveDragItems(paneId, uid);
-        if (dragItems.length === 0) return;
-
-        const touch = event.touches[0];
-        if (!touch) return;
-
+    initDragSession({ paneId, dragType, dragGroup = null, items, pointerType, pointerId = null, startX, startY, immediate = false }) {
         this.exitPickSlotMode();
         this.drag.pending = !immediate;
         this.drag.active = false;
-        this.drag.pointerType = 'touch';
-        this.drag.pointerId = touch.identifier;
-        this.drag.startX = touch.clientX;
-        this.drag.startY = touch.clientY;
-        this.drag.lastX = touch.clientX;
-        this.drag.lastY = touch.clientY;
+        this.drag.dragType = dragType;
+        this.drag.dragGroup = dragGroup;
+        this.drag.pointerType = pointerType;
+        this.drag.pointerId = pointerId;
+        this.drag.startX = startX;
+        this.drag.startY = startY;
+        this.drag.lastX = startX;
+        this.drag.lastY = startY;
         this.drag.sourcePaneId = paneId;
-        this.drag.items = dragItems;
+        this.drag.items = items;
         this.drag.dropPlan = null;
 
-        // 必须用 passive: false 监听 touchmove，才能在起拖后 100% 拦住浏览器滚动！
-        window.addEventListener('touchmove', this.boundTouchMove, { passive: false });
-        window.addEventListener('touchend', this.boundTouchEnd);
-        window.addEventListener('touchcancel', this.boundTouchEnd);
-        window.addEventListener('contextmenu', this.boundContextMenu, true);
-
-        if (immediate) {
-            if (event.cancelable) event.preventDefault();
-            navigator.vibrate?.(16);
-            this.activateDragVisuals();
+        if (pointerType === 'mouse') {
+            window.addEventListener('mousemove', this.boundMouseMove, { passive: false });
+            window.addEventListener('mouseup', this.boundMouseUp);
         } else {
-            // 按住条目名字 160ms 即震动起拖；期间若手指明显滑屏则自动放行原生滚动
-            clearTimeout(this.drag.longPressTimer);
-            this.drag.longPressTimer = setTimeout(() => {
-                if (this.drag.pending && !this.drag.active) {
-                    this.drag.pending = false;
-                    navigator.vibrate?.(18);
-                    this.activateDragVisuals();
-                }
-            }, 160);
+            window.addEventListener('touchmove', this.boundTouchMove, { passive: false });
+            window.addEventListener('touchend', this.boundTouchEnd);
+            window.addEventListener('touchcancel', this.boundTouchEnd);
+            window.addEventListener('contextmenu', this.boundContextMenu, true);
+
+            if (immediate) {
+                navigator.vibrate?.(16);
+                this.activateDragVisuals();
+            } else {
+                clearTimeout(this.drag.longPressTimer);
+                this.drag.longPressTimer = setTimeout(() => {
+                    if (this.drag.pending && !this.drag.active) {
+                        this.drag.pending = false;
+                        navigator.vibrate?.(18);
+                        this.activateDragVisuals();
+                    }
+                }, 160);
+            }
         }
+    }
+
+    startMouseDragCandidate(paneId, uid, event) {
+        const items = this.resolveDragItems(paneId, uid);
+        if (items.length === 0) return;
+        this.initDragSession({
+            paneId,
+            dragType: 'items',
+            items,
+            pointerType: 'mouse',
+            startX: event.clientX,
+            startY: event.clientY,
+        });
+    }
+
+    startTouchDragCandidate(paneId, uid, event, immediate = false) {
+        const items = this.resolveDragItems(paneId, uid);
+        const touch = event.touches[0];
+        if (items.length === 0 || !touch) return;
+        if (immediate && event.cancelable) event.preventDefault();
+        this.initDragSession({
+            paneId,
+            dragType: 'items',
+            items,
+            pointerType: 'touch',
+            pointerId: touch.identifier,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            immediate,
+        });
+    }
+
+    startMouseGroupDragCandidate(paneId, groupId, event) {
+        const resolved = this.resolveDragGroup(paneId, groupId);
+        if (!resolved || resolved.items.length === 0) return;
+        this.initDragSession({
+            paneId,
+            dragType: 'group',
+            dragGroup: resolved.group,
+            items: resolved.items,
+            pointerType: 'mouse',
+            startX: event.clientX,
+            startY: event.clientY,
+        });
+    }
+
+    startTouchGroupDragCandidate(paneId, groupId, event, immediate = false) {
+        const resolved = this.resolveDragGroup(paneId, groupId);
+        const touch = event.touches[0];
+        if (!resolved || resolved.items.length === 0 || !touch) return;
+        if (immediate && event.cancelable) event.preventDefault();
+        this.initDragSession({
+            paneId,
+            dragType: 'group',
+            dragGroup: resolved.group,
+            items: resolved.items,
+            pointerType: 'touch',
+            pointerId: touch.identifier,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            immediate,
+        });
     }
 
     activateDragVisuals() {
         this.drag.active = true;
-        // 锁死容器 touch-action，防止浏览器中途抢走滚动
         this.overlayEl?.classList.add('is-dragging-lock');
 
         const sourcePane = this.panes[this.drag.sourcePaneId];
-        const uidSet = new Set(this.drag.items.map(i => i.uid));
-        sourcePane.dom.listScroll.querySelectorAll('.st-stitcher-item').forEach(el => {
-            if (uidSet.has(el.dataset.uid)) el.classList.add('is-dragging-source');
-        });
+        if (this.drag.dragType === 'group' && this.drag.dragGroup) {
+            sourcePane.dom.listScroll
+                .querySelector(`.st-stitcher-group[data-group-id="${CSS.escape(this.drag.dragGroup.id)}"]`)
+                ?.classList.add('is-dragging-source');
+        } else {
+            const uidSet = new Set(this.drag.items.map(i => i.uid));
+            sourcePane.dom.listScroll.querySelectorAll('.st-stitcher-item').forEach(el => {
+                if (uidSet.has(el.dataset.uid)) el.classList.add('is-dragging-source');
+            });
+        }
 
         const ghost = document.createElement('div');
         ghost.className = 'st-stitcher-drag-ghost';
-        ghost.innerHTML = this.drag.items.length > 1
-            ? `<i class="fa-solid fa-layer-group"></i> 拖动 ${this.drag.items.length} 条条目`
-            : `<i class="fa-solid fa-puzzle-piece"></i> ${escapeHtml(truncate(this.drag.items[0].name, 20))}`;
-        ghost.style.transform = `translate3d(${this.drag.lastX + 12}px, ${this.drag.lastY - 36}px, 0)`;
-        // 挂在 overlayEl 内，确保能继承全部亮/暗主题 CSS 变量！
+        if (this.drag.dragType === 'group' && this.drag.dragGroup) {
+            ghost.innerHTML = `<i class="fa-solid fa-folder-open"></i> 整组「${escapeHtml(truncate(this.drag.dragGroup.name, 14))}」(${this.drag.items.length}条)`;
+        } else if (this.drag.items.length > 1) {
+            ghost.innerHTML = `<i class="fa-solid fa-layer-group"></i> 拖动 ${this.drag.items.length} 条条目`;
+        } else {
+            ghost.innerHTML = `<i class="fa-solid fa-puzzle-piece"></i> ${escapeHtml(truncate(this.drag.items[0].name, 20))}`;
+        }
+        const offsetY = this.drag.pointerType === 'touch' ? -44 : -22;
+        ghost.style.transform = `translate3d(${this.drag.lastX + 12}px, ${this.drag.lastY + offsetY}px, 0)`;
         this.overlayEl.appendChild(ghost);
         this.drag.ghostEl = ghost;
 
@@ -1193,7 +1328,6 @@ export class StitcherWorkbench {
 
     onMouseMove(event) {
         if (!this.drag.pending && !this.drag.active) return;
-
         this.drag.lastX = event.clientX;
         this.drag.lastY = event.clientY;
 
@@ -1205,7 +1339,6 @@ export class StitcherWorkbench {
             }
             return;
         }
-
         if (event.cancelable) event.preventDefault();
         this.scheduleDragFrame();
     }
@@ -1213,7 +1346,6 @@ export class StitcherWorkbench {
     onTouchMove(event) {
         if (!this.drag.pending && !this.drag.active) return;
 
-        // 找到对应手指
         let touch = null;
         for (let i = 0; i < event.touches.length; i++) {
             if (event.touches[i].identifier === this.drag.pointerId) {
@@ -1229,14 +1361,12 @@ export class StitcherWorkbench {
 
         if (this.drag.pending && !this.drag.active) {
             const dist = Math.hypot(touch.clientX - this.drag.startX, touch.clientY - this.drag.startY);
-            // 还没满 160ms 就明显滑动了：用户在正常滑列表，放行滚动并取消拖拽候选
             if (dist > 10) {
                 this.cancelPendingDrag();
             }
             return;
         }
 
-        // 已进入拖拽态：彻底阻止页面/列表原生滚动！
         if (event.cancelable) event.preventDefault();
         this.scheduleDragFrame();
     }
@@ -1255,6 +1385,7 @@ export class StitcherWorkbench {
         this.drag.longPressTimer = null;
         this.drag.pending = false;
         this.drag.items = [];
+        this.drag.dragGroup = null;
         this.overlayEl?.classList.remove('is-dragging-lock');
         window.removeEventListener('mousemove', this.boundMouseMove);
         window.removeEventListener('mouseup', this.boundMouseUp);
@@ -1272,7 +1403,6 @@ export class StitcherWorkbench {
         prev.gapBelowEl?.classList.remove('is-gap-below');
     }
 
-    // 动态计算指针正对着哪两个条目之间（或哪个分组内），实时移动唯一一根发光指示线！
     updateDragFrame() {
         if (!this.drag.active) return;
 
@@ -1321,118 +1451,121 @@ export class StitcherWorkbench {
 
         if (!targetPaneId || !this.panes[targetPaneId].draft) return null;
         const targetPane = this.panes[targetPaneId];
+        const isDraggingGroup = this.drag.dragType === 'group';
 
         const lineLeft = scrollRect.left + 12;
         const lineWidth = scrollRect.width - 24;
 
-        // 1. 先检查指针是否落在某个柏宝箱分组内部
-        const groupEls = scrollEl.querySelectorAll('.st-stitcher-group');
-        for (const gEl of groupEls) {
-            const gr = gEl.getBoundingClientRect();
-            if (y < gr.top || y > gr.bottom) continue;
+        // 拖动单个/多条条目时，支持放入分组内部；拖动整个分组时，只在顶层（分组外）插入避免嵌套分组
+        if (!isDraggingGroup) {
+            const groupEls = scrollEl.querySelectorAll('.st-stitcher-group');
+            for (const gEl of groupEls) {
+                const gr = gEl.getBoundingClientRect();
+                if (y < gr.top || y > gr.bottom) continue;
 
-            const gid = gEl.dataset.groupId;
-            const gName = gEl.dataset.groupName || '分组';
-            const isCollapsed = gEl.dataset.collapsed === '1';
-            const startIdx = Number(gEl.dataset.startIndex);
-            const endIdx = Number(gEl.dataset.endIndex);
+                const gid = gEl.dataset.groupId;
+                const gName = gEl.dataset.groupName || '分组';
+                const isCollapsed = gEl.dataset.collapsed === '1';
+                const startIdx = Number(gEl.dataset.startIndex);
+                const endIdx = Number(gEl.dataset.endIndex);
 
-            // 分组折叠时：上沿20%插组外上方、中间60%直接投入分组、下沿20%插组外下方
-            if (isCollapsed) {
-                const ratio = (y - gr.top) / Math.max(1, gr.height);
-                if (ratio < 0.22) {
-                    return {
-                        targetPaneId,
-                        insertIndex: startIdx,
-                        groupId: null,
-                        lineTop: Math.max(scrollRect.top + 4, gr.top - 3),
-                        lineLeft,
-                        lineWidth,
-                        label: `✦ 插到分组「${truncate(gName)}」上方（组外）✦`,
-                    };
-                }
-                if (ratio > 0.78) {
+                if (isCollapsed) {
+                    const ratio = (y - gr.top) / Math.max(1, gr.height);
+                    if (ratio < 0.22) {
+                        return {
+                            targetPaneId,
+                            insertIndex: startIdx,
+                            groupId: null,
+                            lineTop: Math.max(scrollRect.top + 4, gr.top - 3),
+                            lineLeft,
+                            lineWidth,
+                            label: `✦ 插到分组「${truncate(gName)}」上方（组外）✦`,
+                        };
+                    }
+                    if (ratio > 0.78) {
+                        return {
+                            targetPaneId,
+                            insertIndex: endIdx,
+                            groupId: null,
+                            lineTop: Math.min(scrollRect.bottom - 6, gr.bottom + 3),
+                            lineLeft,
+                            lineWidth,
+                            label: `✦ 插到分组「${truncate(gName)}」下方（组外）✦`,
+                        };
+                    }
                     return {
                         targetPaneId,
                         insertIndex: endIdx,
-                        groupId: null,
-                        lineTop: Math.min(scrollRect.bottom - 6, gr.bottom + 3),
-                        lineLeft,
-                        lineWidth,
-                        label: `✦ 插到分组「${truncate(gName)}」下方（组外）✦`,
+                        groupId: gid,
+                        lineTop: gr.top + gr.height * 0.5,
+                        lineLeft: gr.left + 10,
+                        lineWidth: gr.width - 20,
+                        label: `✦ 投入分组「${truncate(gName)}」内 ✦`,
+                        hoveredGroupEl: gEl,
                     };
                 }
-                return {
-                    targetPaneId,
-                    insertIndex: endIdx,
-                    groupId: gid,
-                    lineTop: gr.top + gr.height * 0.5,
-                    lineLeft: gr.left + 10,
-                    lineWidth: gr.width - 20,
-                    label: `✦ 投入分组「${truncate(gName)}」内 ✦`,
-                    hoveredGroupEl: gEl,
-                };
-            }
 
-            // 分组已展开：检查组内条目缝隙
-            const headerEl = gEl.querySelector('.st-stitcher-group-header');
-            const hr = headerEl?.getBoundingClientRect();
-            if (hr && y <= hr.bottom) {
-                // 落在展开分组的标题栏上：上1/3插组外上方，其余放组内顶部
-                if (y < hr.top + hr.height * 0.3) {
+                const headerEl = gEl.querySelector('.st-stitcher-group-header');
+                const hr = headerEl?.getBoundingClientRect();
+                if (hr && y <= hr.bottom) {
+                    if (y < hr.top + hr.height * 0.3) {
+                        return {
+                            targetPaneId,
+                            insertIndex: startIdx,
+                            groupId: null,
+                            lineTop: Math.max(scrollRect.top + 4, gr.top - 3),
+                            lineLeft,
+                            lineWidth,
+                            label: `✦ 插到分组「${truncate(gName)}」上方（组外）✦`,
+                        };
+                    }
                     return {
                         targetPaneId,
                         insertIndex: startIdx,
-                        groupId: null,
-                        lineTop: Math.max(scrollRect.top + 4, gr.top - 3),
-                        lineLeft,
-                        lineWidth,
-                        label: `✦ 插到分组「${truncate(gName)}」上方（组外）✦`,
+                        groupId: gid,
+                        lineTop: hr.bottom + 2,
+                        lineLeft: gr.left + 14,
+                        lineWidth: gr.width - 28,
+                        label: `✦ 放入分组「${truncate(gName)}」顶部 ✦`,
+                        hoveredGroupEl: gEl,
                     };
                 }
-                return {
+
+                const childItems = Array.from(gEl.querySelectorAll('.st-stitcher-group-body > .st-stitcher-item'));
+                if (childItems.length === 0) {
+                    return {
+                        targetPaneId,
+                        insertIndex: endIdx,
+                        groupId: gid,
+                        lineTop: (hr ? hr.bottom : gr.top) + 18,
+                        lineLeft: gr.left + 14,
+                        lineWidth: gr.width - 28,
+                        label: `✦ 放入空分组「${truncate(gName)}」✦`,
+                        hoveredGroupEl: gEl,
+                    };
+                }
+
+                return this.findGapInItemElements(childItems, {
                     targetPaneId,
-                    insertIndex: startIdx,
-                    groupId: gid,
-                    lineTop: hr.bottom + 2,
+                    y,
+                    scrollRect,
                     lineLeft: gr.left + 14,
                     lineWidth: gr.width - 28,
-                    label: `✦ 放入分组「${truncate(gName)}」顶部 ✦`,
-                    hoveredGroupEl: gEl,
-                };
-            }
-
-            // 落在组体内部：找组内两个条目之间
-            const childItems = Array.from(gEl.querySelectorAll('.st-stitcher-group-body > .st-stitcher-item'));
-            if (childItems.length === 0) {
-                return {
-                    targetPaneId,
-                    insertIndex: endIdx,
                     groupId: gid,
-                    lineTop: (hr ? hr.bottom : gr.top) + 18,
-                    lineLeft: gr.left + 14,
-                    lineWidth: gr.width - 28,
-                    label: `✦ 放入空分组「${truncate(gName)}」✦`,
+                    groupPrefix: `组内「${truncate(gName, 8)}」:`,
                     hoveredGroupEl: gEl,
-                };
+                });
             }
-
-            return this.findGapInItemElements(childItems, {
-                targetPaneId,
-                y,
-                scrollRect,
-                lineLeft: gr.left + 14,
-                lineWidth: gr.width - 28,
-                groupId: gid,
-                groupPrefix: `组内「${truncate(gName, 8)}」:`,
-                hoveredGroupEl: gEl,
-            });
         }
 
-        // 2. 落在顶层（分组外 / 世界书列表 / 无分组预设）
+        // 顶层插入计算
         const topNodes = Array.from(scrollEl.children).filter(
             el => el.classList.contains('st-stitcher-item') || el.classList.contains('st-stitcher-group'),
         );
+
+        const groupActionPrefix = isDraggingGroup
+            ? (targetPane.kind === 'preset' ? '整组插入到 ' : '整组拆条插入到 ')
+            : '插入到 ';
 
         if (topNodes.length === 0) {
             return {
@@ -1442,7 +1575,7 @@ export class StitcherWorkbench {
                 lineTop: scrollRect.top + 28,
                 lineLeft,
                 lineWidth,
-                label: `✦ 插入到「${truncate(targetPane.targetName, 14)}」✦`,
+                label: `✦ ${groupActionPrefix}「${truncate(targetPane.targetName, 14)}」✦`,
             };
         }
 
@@ -1452,6 +1585,7 @@ export class StitcherWorkbench {
             scrollRect,
             lineLeft,
             lineWidth,
+            prefix: groupActionPrefix,
         });
     }
 
@@ -1500,14 +1634,13 @@ export class StitcherWorkbench {
         };
     }
 
-    findGapInTopNodes(nodes, { targetPaneId, y, scrollRect, lineLeft, lineWidth }) {
+    findGapInTopNodes(nodes, { targetPaneId, y, scrollRect, lineLeft, lineWidth, prefix = '插入到 ' }) {
         const getNodeMeta = (el) => {
             if (el.classList.contains('st-stitcher-group')) {
                 return {
                     name: `分组「${truncate(el.dataset.groupName, 10)}」`,
                     startIndex: Number(el.dataset.startIndex),
                     endIndex: Number(el.dataset.endIndex),
-                    isItem: false,
                 };
             }
             const idx = Number(el.dataset.globalIndex);
@@ -1515,7 +1648,6 @@ export class StitcherWorkbench {
                 name: `「${truncate(el.dataset.itemName, 10)}」`,
                 startIndex: idx,
                 endIndex: idx + 1,
-                isItem: true,
             };
         };
 
@@ -1531,8 +1663,8 @@ export class StitcherWorkbench {
                     ? (prevEl.getBoundingClientRect().bottom + r.top) * 0.5
                     : r.top - 3;
                 const label = prevMeta
-                    ? `✦ 插入到 ${prevMeta.name} 与 ${curMeta.name} 之间 ✦`
-                    : `✦ 插入到最顶部（${curMeta.name} 之前）✦`;
+                    ? `✦ ${prefix}${prevMeta.name} 与 ${curMeta.name} 之间 ✦`
+                    : `✦ ${prefix}最顶部（${curMeta.name} 之前）✦`;
                 return {
                     targetPaneId,
                     insertIndex: curMeta.startIndex,
@@ -1557,7 +1689,7 @@ export class StitcherWorkbench {
             lineTop: Math.max(scrollRect.top + 4, Math.min(scrollRect.bottom - 6, lr.bottom + 3)),
             lineLeft,
             lineWidth,
-            label: `✦ 插入到 ${lastMeta.name} 下方（末尾）✦`,
+            label: `✦ ${prefix}${lastMeta.name} 下方（末尾）✦`,
             gapAboveEl: lastEl.classList.contains('st-stitcher-item') ? lastEl : null,
         };
     }
@@ -1614,6 +1746,8 @@ export class StitcherWorkbench {
         const wasActive = this.drag.active;
         const plan = this.drag.dropPlan;
         const sourcePaneId = this.drag.sourcePaneId;
+        const dragType = this.drag.dragType;
+        const dragGroup = this.drag.dragGroup;
         const dragItems = this.drag.items;
 
         this.clearGapHighlights();
@@ -1624,6 +1758,7 @@ export class StitcherWorkbench {
         this.drag.active = false;
         this.drag.dropPlan = null;
         this.drag.items = [];
+        this.drag.dragGroup = null;
 
         this.drag.ghostEl?.remove();
         this.drag.ghostEl = null;
@@ -1633,17 +1768,26 @@ export class StitcherWorkbench {
         });
 
         if (wasActive && plan && dragItems.length > 0) {
-            await this.executeInsertAtPosition(
-                sourcePaneId,
-                dragItems,
-                plan.targetPaneId,
-                plan.insertIndex,
-                plan.groupId || null,
-            );
+            if (dragType === 'group' && dragGroup) {
+                await this.executeGroupInsertAtPosition(
+                    sourcePaneId,
+                    dragGroup,
+                    dragItems,
+                    plan.targetPaneId,
+                    plan.insertIndex,
+                );
+            } else {
+                await this.executeInsertAtPosition(
+                    sourcePaneId,
+                    dragItems,
+                    plan.targetPaneId,
+                    plan.insertIndex,
+                    plan.groupId || null,
+                );
+            }
         }
     }
 
-    // 辅助点选插入模式
     enterPickSlotMode(sourcePaneId) {
         const pane = this.panes[sourcePaneId];
         if (!pane.draft || pane.selectedUids.size === 0) {
@@ -1671,10 +1815,71 @@ export class StitcherWorkbench {
         }
     }
 
+    // 整组柏宝箱分组拖拽缝合（同栏移动整组 / 跨栏预设连分组一起克隆 / 跨栏世界书整组转条目！）
+    async executeGroupInsertAtPosition(sourcePaneId, sourceGroup, groupItems, targetPaneId, rawInsertIndex) {
+        const targetPane = this.panes[targetPaneId];
+        if (!targetPane?.draft) {
+            window.toastr?.warning?.('目标栏尚未选择预设或世界书');
+            return;
+        }
+
+        if (sourcePaneId === targetPaneId) {
+            // 同预设内移动整个分组的位置
+            const movingUidSet = new Set(groupItems.map(i => i.uid));
+            const list = targetPane.draft.items;
+            let adjustedIndex = rawInsertIndex;
+            for (let i = 0; i < Math.min(rawInsertIndex, list.length); i++) {
+                if (movingUidSet.has(list[i].uid)) adjustedIndex -= 1;
+            }
+            const remaining = list.filter(i => !movingUidSet.has(i.uid));
+            const safeIdx = Math.max(0, Math.min(adjustedIndex, remaining.length));
+            remaining.splice(safeIdx, 0, ...groupItems);
+            targetPane.draft.items = remaining;
+
+            this.markDirty(targetPaneId);
+            this.renderPaneList(targetPaneId);
+            return;
+        }
+
+        // 跨栏缝合整组！使用 reservedIds 保证所有批量条目 uid 绝对唯一不覆盖！
+        const reservedIds = new Set();
+        let targetGroupId = null;
+
+        if (targetPane.kind === 'preset') {
+            const { utils } = await getStModules();
+            targetGroupId = generateUuid(utils);
+            targetPane.draft.groups.push({
+                id: targetGroupId,
+                name: sourceGroup.name,
+                order: targetPane.draft.groups.length,
+                collapsed: false,
+                enabled: sourceGroup.enabled !== false,
+            });
+        }
+
+        const clonedItems = [];
+        for (const src of groupItems) {
+            const cloned = await cloneItemForTargetDraft(src, targetPane.draft, targetGroupId, reservedIds);
+            clonedItems.push(cloned);
+        }
+
+        const safeIdx = Math.max(0, Math.min(rawInsertIndex, targetPane.draft.items.length));
+        targetPane.draft.items.splice(safeIdx, 0, ...clonedItems);
+
+        this.markDirty(targetPaneId);
+        this.renderPaneHeader(targetPaneId);
+        this.renderPaneList(targetPaneId);
+        window.toastr?.success?.(
+            targetPane.kind === 'preset'
+                ? `已将整组「${sourceGroup.name}」(${clonedItems.length}条) 缝入预设「${targetPane.targetName}」`
+                : `已将分组「${sourceGroup.name}」全部 ${clonedItems.length} 条缝入世界书「${targetPane.targetName}」`,
+        );
+    }
+
     async executeInsertAtPosition(sourcePaneId, sourceItems, targetPaneId, rawInsertIndex, targetGroupId) {
         const targetPane = this.panes[targetPaneId];
         if (!targetPane?.draft) {
-            window.toastr?.warning?.('目标栏未加载预设或世界书');
+            window.toastr?.warning?.('目标栏尚未选择预设或世界书');
             return;
         }
 
@@ -1702,22 +1907,24 @@ export class StitcherWorkbench {
             this.markDirty(targetPaneId);
             this.renderPaneList(targetPaneId);
         } else {
+            // 关键修复：传入共享 reservedIds，彻底杜绝多选批量缝入世界书时 uid 重复导致只剩 1 条！
+            const reservedIds = new Set();
             const clonedItems = [];
             for (const src of sourceItems) {
-                const cloned = await cloneItemForTargetDraft(src, targetPane.draft, targetGroupId);
+                const cloned = await cloneItemForTargetDraft(src, targetPane.draft, targetGroupId, reservedIds);
                 clonedItems.push(cloned);
             }
 
             const safeIdx = Math.max(0, Math.min(rawInsertIndex, targetPane.draft.items.length));
             targetPane.draft.items.splice(safeIdx, 0, ...clonedItems);
 
-            // 跨栏缝合后清空源侧勾选
             this.panes[sourcePaneId].selectedUids.clear();
             this.syncSelectionVisuals(sourcePaneId);
 
             this.markDirty(targetPaneId);
             this.renderPaneList(targetPaneId);
-            window.toastr?.success?.(`已缝入 ${clonedItems.length} 条到「${targetPane.targetName}」（点保存生效）`);
+            const saveLabel = targetPane.kind === 'preset' ? '保存预设' : '保存世界书';
+            window.toastr?.success?.(`已缝入 ${clonedItems.length} 条到「${targetPane.targetName}」（点「${saveLabel}」生效）`);
         }
     }
 
@@ -1731,9 +1938,7 @@ export class StitcherWorkbench {
     syncDirtyBadges() {
         const anyDirty = this.hasAnyDirty();
         const badge = this.modalEl?.querySelector('[data-role="dirty-badge"]');
-        const saveAllBtn = this.modalEl?.querySelector('[data-action="save-all"]');
         if (badge) badge.style.display = anyDirty ? 'inline-flex' : 'none';
-        if (saveAllBtn) saveAllBtn.disabled = !anyDirty;
 
         for (const pid of ['left', 'right']) {
             const pane = this.panes[pid];
@@ -1757,7 +1962,8 @@ export class StitcherWorkbench {
                 await this.loadPaneTarget(otherId, other.kind, other.targetName);
             }
 
-            window.toastr?.success?.(`已保存「${pane.targetName}」并立即生效！`);
+            const kindLabel = pane.kind === 'preset' ? '预设' : '世界书';
+            window.toastr?.success?.(`已保存${kindLabel}「${pane.targetName}」并立即生效！`);
             return true;
         } catch (err) {
             console.error('[Stitcher] Save failed:', err);
@@ -1780,12 +1986,13 @@ export class StitcherWorkbench {
     async confirmBeforeSwitchingPane(paneId) {
         const pane = this.panes[paneId];
         if (!pane.draft?.dirty) return true;
+        const kindLabel = pane.kind === 'preset' ? '预设' : '世界书';
 
         const choice = await this.showThreeChoiceConfirm(
-            `「${pane.targetName}」有未保存修改`,
+            `${kindLabel}「${pane.targetName}」有未保存修改`,
             '切换前要保存这些缝合修改吗？',
             {
-                saveText: '保存并切换',
+                saveText: `保存${kindLabel}并切换`,
                 stayText: '继续留在当前',
                 discardText: '不保存依旧切换',
             },
@@ -1881,6 +2088,7 @@ export class StitcherWorkbench {
     }
 
     closeNow() {
+        this.persistUiState();
         this.exitPickSlotMode();
         this.cancelPendingDrag();
         document.removeEventListener('keydown', this.boundKeydown, true);
