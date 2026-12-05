@@ -512,7 +512,23 @@ async function savePresetDraftImmediate(draft) {
     const { script, openai, presetManager } = await getStModules();
     const { oai_settings, openai_settings, openai_setting_names, promptManager } = openai;
     const presetName = draft.targetName;
-    const rawPreset = structuredClone(draft.rawContainer);
+
+    // 优先以内存中最新的完整预设对象作为底稿，只覆盖我们修改的 prompts / prompt_order / extensions，绝不丢失其他参数
+    const cacheIdx = openai_setting_names?.[presetName];
+    const pm = presetManager.getPresetManager?.('openai');
+    const latestBase = (cacheIdx !== undefined && openai_settings?.[cacheIdx] && typeof openai_settings[cacheIdx] === 'object')
+        ? structuredClone(openai_settings[cacheIdx])
+        : (pm?.getCompletionPresetByName?.(presetName)
+            ? structuredClone(pm.getCompletionPresetByName(presetName))
+            : structuredClone(draft.rawContainer || {}));
+
+    const rawPreset = {
+        ...structuredClone(draft.rawContainer || {}),
+        ...latestBase,
+        prompts: structuredClone(draft.rawContainer?.prompts ?? latestBase.prompts ?? []),
+        prompt_order: structuredClone(draft.rawContainer?.prompt_order ?? latestBase.prompt_order ?? []),
+        extensions: structuredClone(draft.rawContainer?.extensions ?? latestBase.extensions ?? {}),
+    };
 
     // 1. 构建更新后的 prompts 列表与 prompt_order
     const existingPromptMap = new Map();
@@ -521,12 +537,8 @@ async function savePresetDraftImmediate(draft) {
     }
 
     const newOrder = [];
-    const activeIds = new Set();
-
     for (const item of draft.items) {
         const id = String(item.uid);
-        activeIds.add(id);
-
         const basePrompt = existingPromptMap.get(id) || item.rawPrompt || { identifier: id };
         const updatedPrompt = {
             ...basePrompt,
@@ -549,7 +561,6 @@ async function savePresetDraftImmediate(draft) {
 
     rawPreset.prompts = Array.from(existingPromptMap.values());
 
-    // 同步所有 prompt_order 块，确保无论是默认角色 100001 还是当前角色都立即生效
     if (!Array.isArray(rawPreset.prompt_order) || rawPreset.prompt_order.length === 0) {
         rawPreset.prompt_order = [{ character_id: 100001, order: structuredClone(newOrder) }];
     } else {
@@ -590,36 +601,26 @@ async function savePresetDraftImmediate(draft) {
         : {};
     setObjectPath(rawPreset.extensions, BAIBAI_GROUP_PATH, baibaiGroupPayload);
 
-    // 3. 保存到后端与 SillyTavern 预设缓存
-    const pm = presetManager.getPresetManager?.('openai');
-    if (pm && typeof pm.savePreset === 'function') {
-        await pm.savePreset(presetName, rawPreset, { skipUpdate: true });
-    } else {
-        const res = await fetch('/api/presets/save', {
-            method: 'POST',
-            headers: script.getRequestHeaders(),
-            body: JSON.stringify({
-                apiId: 'openai',
-                name: presetName,
-                preset: rawPreset,
-            }),
-        });
-        if (!res.ok) {
-            throw new Error(`保存预设 "${presetName}" 失败 (${res.status})`);
-        }
+    // 3. 直接落盘到后端（安全不干扰酒馆当前选中的下拉框）
+    const res = await fetch('/api/presets/save', {
+        method: 'POST',
+        headers: script.getRequestHeaders(),
+        body: JSON.stringify({
+            apiId: 'openai',
+            name: presetName,
+            preset: rawPreset,
+        }),
+    });
+    if (!res.ok) {
+        throw new Error(`保存预设 "${presetName}" 失败 (${res.status})`);
     }
 
-    // 更新 openai_settings 内存缓存
-    const cacheIdx = openai_setting_names?.[presetName];
+    // 4. 同步更新 SillyTavern 内存预设缓存（切到该预设时立刻读到最新版本，无需重进酒馆！）
     if (cacheIdx !== undefined && Array.isArray(openai_settings)) {
-        if (openai_settings[cacheIdx] && typeof openai_settings[cacheIdx] === 'object') {
-            Object.assign(openai_settings[cacheIdx], structuredClone(rawPreset));
-        } else {
-            openai_settings[cacheIdx] = structuredClone(rawPreset);
-        }
+        openai_settings[cacheIdx] = structuredClone(rawPreset);
     }
 
-    // 4. 如果保存的是当前正在激活使用的预设，立即热更新内存与 UI（包括柏宝箱分组列表），无需刷新酒馆！
+    // 5. 若保存的是当前正在使用的预设，走酒馆原生下拉框 change 流程完整热刷新（兼容柏宝箱、不卡Token、不破坏后续切预设）
     if (oai_settings?.preset_settings_openai === presetName) {
         oai_settings.prompts = structuredClone(rawPreset.prompts);
         oai_settings.prompt_order = structuredClone(rawPreset.prompt_order);
@@ -627,32 +628,14 @@ async function savePresetDraftImmediate(draft) {
 
         if (promptManager) {
             promptManager.serviceSettings = oai_settings;
-            promptManager.sanitizeServiceSettings?.();
-            // 重置新条目的 token 计数缓存
-            const counts = promptManager.tokenHandler?.getCounts?.();
-            if (counts && typeof counts === 'object') {
-                for (const item of draft.items) {
-                    if (!(item.uid in counts)) {
-                        counts[item.uid] = null;
-                    }
-                }
-            }
         }
 
-        // 通知事件源并触发 promptManager 重渲染（先发 OAI_PRESET_CHANGED_BEFORE 让柏宝箱重置分组缓存并重新读取，再发 AFTER 刷新 Vue 列表）
-        if (script.eventSource && script.event_types?.OAI_PRESET_CHANGED_BEFORE) {
-            await script.eventSource.emit(script.event_types.OAI_PRESET_CHANGED_BEFORE, {
-                presetNameBefore: presetName,
-                preset: rawPreset,
-            });
-        }
-        if (script.eventSource && script.event_types?.OAI_PRESET_CHANGED_AFTER) {
-            await script.eventSource.emit(script.event_types.OAI_PRESET_CHANGED_AFTER);
-        }
-        if (typeof promptManager?.renderPromptManagerListItems === 'function') {
+        const selectEl = document.getElementById('settings_preset_openai');
+        if (selectEl instanceof HTMLSelectElement && typeof window.$ === 'function') {
+            // 触发酒馆原生重载当前预设：自动走合法的 BEFORE -> 载入新数据 -> AFTER -> 柏宝箱刷新分组与Token
+            window.$(selectEl).trigger('change');
+        } else if (typeof promptManager?.renderPromptManagerListItems === 'function') {
             await promptManager.renderPromptManagerListItems();
-        } else if (typeof promptManager?.render === 'function') {
-            promptManager.render(false);
         }
         if (typeof script.saveSettings === 'function') {
             await script.saveSettings();

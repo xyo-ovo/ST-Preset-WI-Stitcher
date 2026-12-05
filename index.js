@@ -23,16 +23,16 @@ function createLaunchButton(id, label, onClick) {
 
 // 在预设面板、世界书面板、以及顶部扩展魔棒菜单中注入轻量入口按钮（零轮询开销）
 function injectLaunchButtons() {
-    // 1. 预设管理头部入口
+    // 1. 预设管理头部入口（独立放在提示词管理区上方，不挤压原生预设下拉框）
     if (!document.getElementById(LAUNCHER_ID_PRESET)) {
-        const presetAnchor = document.querySelector('#completion_prompt_manager_list')?.parentElement
+        const presetAnchor = document.getElementById('completion_prompt_manager')
             || document.querySelector('#openai_settings .range-block-title')
             || document.querySelector('#settings_preset_openai')?.parentElement;
         if (presetAnchor) {
             const btn = createLaunchButton(LAUNCHER_ID_PRESET, '预设/世界书缝合', () => {
                 return workbench.open({ leftKind: 'preset', rightKind: 'preset' });
             });
-            btn.style.margin = '4px 0 6px';
+            btn.style.margin = '4px 0 8px';
             presetAnchor.insertBefore(btn, presetAnchor.firstChild);
         }
     }
