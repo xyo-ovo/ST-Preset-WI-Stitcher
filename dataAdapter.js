@@ -601,44 +601,88 @@ async function savePresetDraftImmediate(draft) {
         : {};
     setObjectPath(rawPreset.extensions, BAIBAI_GROUP_PATH, baibaiGroupPayload);
 
-    // 3. 直接落盘到后端（安全不干扰酒馆当前选中的下拉框）
-    const res = await fetch('/api/presets/save', {
-        method: 'POST',
-        headers: script.getRequestHeaders(),
-        body: JSON.stringify({
-            apiId: 'openai',
-            name: presetName,
-            preset: rawPreset,
-        }),
-    });
-    if (!res.ok) {
-        throw new Error(`保存预设 "${presetName}" 失败 (${res.status})`);
+    // 3. 优先通过 SillyTavern 原生 PresetManager.savePreset 落盘（同步更新 ST 内部缓存与磁盘）
+    if (pm && typeof pm.savePreset === 'function') {
+        await pm.savePreset(presetName, rawPreset, { skipUpdate: true });
+    } else {
+        const res = await fetch('/api/presets/save', {
+            method: 'POST',
+            headers: script.getRequestHeaders(),
+            body: JSON.stringify({
+                apiId: 'openai',
+                name: presetName,
+                preset: rawPreset,
+            }),
+        });
+        if (!res.ok) {
+            throw new Error(`保存预设 "${presetName}" 失败 (${res.status})`);
+        }
     }
 
-    // 4. 同步更新 SillyTavern 内存预设缓存（切到该预设时立刻读到最新版本，无需重进酒馆！）
+    // 4. 原地同步更新 openai_settings 内存缓存（确保之后切到该预设立刻读到最新版本，无需重进酒馆！）
     if (cacheIdx !== undefined && Array.isArray(openai_settings)) {
-        openai_settings[cacheIdx] = structuredClone(rawPreset);
+        const snapshot = structuredClone(rawPreset);
+        if (openai_settings[cacheIdx] && typeof openai_settings[cacheIdx] === 'object') {
+            Object.assign(openai_settings[cacheIdx], snapshot);
+        } else {
+            openai_settings[cacheIdx] = snapshot;
+        }
     }
 
-    // 5. 若保存的是当前正在使用的预设，走酒馆原生下拉框 change 流程完整热刷新（兼容柏宝箱、不卡Token、不破坏后续切预设）
+    // 5. 若保存的是当前正在使用的预设，直接热更新内存 + 通知柏宝箱重置分组缓存 + 重渲染列表（不发假切换事件，绝不卡死切预设！）
     if (oai_settings?.preset_settings_openai === presetName) {
-        oai_settings.prompts = structuredClone(rawPreset.prompts);
-        oai_settings.prompt_order = structuredClone(rawPreset.prompt_order);
-        oai_settings.extensions = structuredClone(rawPreset.extensions);
+        const clonedPrompts = structuredClone(rawPreset.prompts);
+        const clonedOrder = structuredClone(rawPreset.prompt_order);
+        const clonedExt = structuredClone(rawPreset.extensions);
+
+        oai_settings.prompts = clonedPrompts;
+        oai_settings.prompt_order = clonedOrder;
+        oai_settings.extensions = clonedExt;
 
         if (promptManager) {
-            promptManager.serviceSettings = oai_settings;
+            if (promptManager.serviceSettings && promptManager.serviceSettings !== oai_settings) {
+                promptManager.serviceSettings.prompts = clonedPrompts;
+                promptManager.serviceSettings.prompt_order = clonedOrder;
+                promptManager.serviceSettings.extensions = clonedExt;
+            } else {
+                promptManager.serviceSettings = oai_settings;
+            }
+            if (promptManager.activeCharacter && typeof promptManager.removePromptOrderForCharacter === 'function' && typeof promptManager.addPromptOrderForCharacter === 'function') {
+                promptManager.removePromptOrderForCharacter(promptManager.activeCharacter);
+                promptManager.addPromptOrderForCharacter(promptManager.activeCharacter, structuredClone(newOrder));
+            }
+            promptManager.sanitizeServiceSettings?.();
+
+            const counts = promptManager.tokenHandler?.getCounts?.();
+            if (counts && typeof counts === 'object') {
+                for (const item of draft.items) {
+                    if (!(item.uid in counts)) counts[item.uid] = null;
+                }
+            }
         }
 
-        const selectEl = document.getElementById('settings_preset_openai');
-        if (selectEl instanceof HTMLSelectElement && typeof window.$ === 'function') {
-            // 触发酒馆原生重载当前预设：自动走合法的 BEFORE -> 载入新数据 -> AFTER -> 柏宝箱刷新分组与Token
-            window.$(selectEl).trigger('change');
-        } else if (typeof promptManager?.renderPromptManagerListItems === 'function') {
-            await promptManager.renderPromptManagerListItems();
+        // 通知柏宝箱清掉当前预设的旧分组内存缓存（传空 data 不会折叠分组，且不干扰切换优化器）
+        if (script.eventSource && script.event_types?.OAI_PRESET_IMPORT_READY) {
+            await script.eventSource.emit(script.event_types.OAI_PRESET_IMPORT_READY, {
+                presetName,
+                data: {},
+            });
         }
+
+        // 立即重渲染酒馆/柏宝箱预设列表
+        if (typeof promptManager?.renderPromptManagerListItems === 'function') {
+            await promptManager.renderPromptManagerListItems();
+        } else if (typeof promptManager?.render === 'function') {
+            promptManager.render(false);
+        }
+
+        // 静默保存 settings（catch 掉无关的 persona 报错）
         if (typeof script.saveSettings === 'function') {
-            await script.saveSettings();
+            try {
+                await script.saveSettings();
+            } catch (e) {
+                console.debug('[Stitcher] saveSettings warning ignored:', e);
+            }
         }
     }
 
